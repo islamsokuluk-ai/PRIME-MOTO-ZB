@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="PRIME MOTO — CRM система для магазина мотозапчастей" />
+
+  <!-- PWA / iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PRIME MOTO" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <title>PRIME MOTO CRM</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon.png" type="image/png" />
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="mobile.css" />
+  <link rel="stylesheet" href="animations.css" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ================= SPLASH SCREEN ================= -->
+  <div id="splash" class="splash">
+    <div class="splash-logo">
+      <div class="splash-ring"></div>
+      <div class="splash-mark">PM</div>
+    </div>
+    <h1 class="splash-title">PRIME&nbsp;MOTO</h1>
+    <p class="splash-sub">CRM · Мотозапчасти</p>
+    <div class="splash-bar"><span></span></div>
+  </div>
+
+  <!-- ================= INSTALL BANNER ================= -->
+  <div id="installBanner" class="install-banner hidden">
+    <div class="install-text">
+      <strong>Установить PRIME MOTO</strong>
+      <span>Работает офлайн, как обычное приложение</span>
+    </div>
+    <div class="install-actions">
+      <button id="installDismiss" class="btn-ghost small">Позже</button>
+      <button id="installAccept" class="btn-primary small">Установить</button>
+    </div>
+  </div>
+
+  <!-- ================= APP SHELL ================= -->
+  <div id="app" class="app hidden">
+
+    <!-- Header -->
+    <header class="topbar glass">
+      <div class="topbar-brand">
+        <div class="brand-mark">PM</div>
+        <div class="brand-text">
+          <span class="brand-name">PRIME MOTO</span>
+          <span class="brand-role" id="topbarSubtitle">Панель управления</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="quickSellBtn" title="Быстрая продажа">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Views -->
+    <main class="views">
+
+      <!-- ---------- DASHBOARD ---------- -->
+      <section class="view active" id="view-dashboard" data-view="dashboard">
+        <div class="section-head">
+          <h2>Обзор</h2>
+          <span class="muted" id="dashDate"></span>
+        </div>
+
+        <div class="metrics-grid" id="metricsGrid"><!-- injected --></div>
+
+        <div class="panel glass">
+          <div class="panel-head">
+            <h3>Последние продажи</h3>
+            <button class="link-btn" data-goto="history">Все →</button>
+          </div>
+          <div id="recentSales" class="recent-list"><!-- injected --></div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head">
+            <h3>ТОП-5 товаров</h3>
+            <button class="link-btn" data-goto="stats">Статистика →</button>
+          </div>
+          <div id="topProducts" class="top-list"><!-- injected --></div>
+        </div>
+      </section>
+
+      <!-- ---------- PRODUCTS ---------- -->
+      <section class="view" id="view-products" data-view="products">
+        <div class="section-head">
+          <h2>Товары</h2>
+          <button class="btn-primary small" id="addProductBtn">+ Товар</button>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box glass">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+            <input type="text" id="productSearch" placeholder="Поиск по названию, артикулу…" />
+          </div>
+          <select id="categoryFilter" class="select glass"></select>
+        </div>
+
+        <div id="productsList" class="products-grid"><!-- injected --></div>
+      </section>
+
+      <!-- ---------- HISTORY ---------- -->
+      <section class="view" id="view-history" data-view="history">
+        <div class="section-head">
+          <h2>История продаж</h2>
+          <span class="muted" id="historyCount"></span>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box glass">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+            <input type="text" id="historySearch" placeholder="Поиск по товару…" />
+          </div>
+          <select id="historyFilter" class="select glass">
+            <option value="all">Всё время</option>
+            <option value="today">Сегодня</option>
+            <option value="week">Неделя</option>
+            <option value="month">Месяц</option>
+          </select>
+        </div>
+
+        <div id="historyList" class="history-list"><!-- injected --></div>
+      </section>
+
+      <!-- ---------- STATS ---------- -->
+      <section class="view" id="view-stats" data-view="stats">
+        <div class="section-head">
+          <h2>Статистика</h2>
+        </div>
+
+        <div class="segmented glass" id="statsRange">
+          <button class="seg active" data-range="today">Сегодня</button>
+          <button class="seg" data-range="week">Неделя</button>
+          <button class="seg" data-range="month">Месяц</button>
+          <button class="seg" data-range="all">Всё</button>
+        </div>
+
+        <div class="stats-grid" id="statsGrid"><!-- injected --></div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Динамика выручки</h3></div>
+          <div id="statsChart" class="chart"><!-- injected --></div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Самые продаваемые</h3></div>
+          <div id="statsTop" class="top-list"><!-- injected --></div>
+        </div>
+      </section>
+
+      <!-- ---------- SETTINGS ---------- -->
+      <section class="view" id="view-settings" data-view="settings">
+        <div class="section-head">
+          <h2>Настройки</h2>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Внешний вид</h3></div>
+          <div class="setting-row">
+            <div><strong>Тёмная тема</strong><span class="muted">Рекомендуется</span></div>
+            <label class="switch"><input type="checkbox" id="themeToggle" checked><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Резервная копия</h3></div>
+          <div class="setting-actions">
+            <button class="btn-secondary" id="exportBtn">⬇ Экспорт JSON</button>
+            <button class="btn-secondary" id="importBtn">⬆ Импорт JSON</button>
+            <input type="file" id="importFile" accept="application/json" hidden />
+          </div>
+        </div>
+
+        <div class="panel glass danger-zone">
+          <div class="panel-head"><h3>Опасная зона</h3></div>
+          <button class="btn-danger" id="resetBtn">🗑 Сбросить базу данных</button>
+          <button class="btn-ghost" id="seedBtn">Загрузить демо-данные</button>
+        </div>
+
+        <div class="panel glass">
+          <div class="setting-row">
+            <div><strong>Версия приложения</strong><span class="muted" id="appVersion">1.0.0</span></div>
+            <span class="badge" id="offlineBadge">офлайн-режим</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="tabbar glass">
+      <button class="tab active" data-view="dashboard">
+        <svg viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M5 10v10h14V10"/></svg>
+        <span>Обзор</span>
+      </button>
+      <button class="tab" data-view="products">
+        <svg viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 21V11"/></svg>
+        <span>Товары</span>
+      </button>
+      <button class="tab tab-sell" id="sellTab">
+        <div class="sell-fab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        <span>Продать</span>
+      </button>
+      <button class="tab" data-view="history">
+        <svg viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+        <span>История</span>
+      </button>
+      <button class="tab" data-view="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.5-2.4 1a7 7 0 00-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 00-1.7 1l-2.4-1-2 3.5 2 1.5a7 7 0 000 2l-2 1.5 2 3.5 2.4-1a7 7 0 001.7 1l.4 2.5h4l.4-2.5a7 7 0 001.7-1l2.4 1 2-3.5-2-1.5a7 7 0 00.1-1z"/></svg>
+        <span>Ещё</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= MODAL ROOT ================= -->
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+
+  <!-- ================= SCRIPTS ================= -->
+  <script src="db.js"></script>
+  <script src="ui.js"></script>
+  <script src="products.js"></script>
+  <script src="sales.js"></script>
+  <script src="stats.js"></script>
+  <script src="search.js"></script>
+  <script src="backup.js"></script>
+  <script src="settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

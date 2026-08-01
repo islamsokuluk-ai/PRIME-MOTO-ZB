@@ -1,0 +1,58 @@
+/* ============================================================
+   PRIME MOTO CRM — Адаптивность
+   iPhone · Android · планшеты
+   ============================================================ */
+
+/* ---- Малые телефоны ---- */
+@media (max-width: 360px) {
+  .metrics-grid, .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .metric-value { font-size: 18px; }
+  .section-head h2 { font-size: 21px; }
+  .product-numbers strong { font-size: 13px; }
+}
+
+/* ---- Планшеты (портрет) ---- */
+@media (min-width: 640px) {
+  .views { max-width: 760px; margin: 0 auto; width: 100%; padding: 24px 24px 130px; }
+  .topbar { max-width: 760px; margin: 0 auto; width: 100%; }
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .products-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+  }
+  .tabbar { max-width: 760px; margin: 0 auto; border-radius: 22px 22px 0 0; }
+  .modal { border-radius: 26px; margin-bottom: 40px; }
+  .modal-overlay { align-items: center; }
+}
+
+/* ---- Большие планшеты / десктоп ---- */
+@media (min-width: 1024px) {
+  .views { max-width: 960px; padding: 28px 28px 130px; }
+  .topbar { max-width: 960px; }
+  .tabbar { max-width: 520px; bottom: 20px; border-radius: 24px; border: 1px solid var(--border); }
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .stats-grid { grid-template-columns: repeat(3, 1fr); }
+  .products-grid { grid-template-columns: repeat(3, 1fr); }
+  .install-banner { max-width: 420px; left: auto; right: 24px; }
+}
+
+/* ---- Ландшафтная ориентация телефона ---- */
+@media (max-height: 480px) and (orientation: landscape) {
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .modal { max-height: 96dvh; }
+  .sell-products { max-height: 30dvh; }
+}
+
+/* ---- Учёт «чёлки» iPhone ---- */
+@supports (padding: max(0px)) {
+  .app { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* ---- Наведение только для устройств с мышью ---- */
+@media (hover: hover) {
+  .product-card:hover { transform: translateY(-2px); }
+  .metric-card:hover { border-color: rgba(0, 200, 83, 0.3); }
+  .sell-item:hover { border-color: var(--accent); }
+  .btn-primary:hover { background: var(--accent-dim); }
+  .icon-btn:hover { background: var(--surface-2); }
+  .tab:hover { color: var(--text); }
+}

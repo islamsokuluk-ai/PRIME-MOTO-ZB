@@ -1,0 +1,70 @@
+/* ============================================================
+   PRIME MOTO CRM — Анимации
+   ============================================================ */
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes loadbar {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(120%); }
+  100% { transform: translateX(320%); }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pop {
+  0% { transform: scale(.9); opacity: 0; }
+  60% { transform: scale(1.03); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 200, 83, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(0, 200, 83, 0); }
+}
+
+/* Каскадное появление карточек */
+.metric-card { animation: pop .4s ease backwards; }
+.metric-card:nth-child(1) { animation-delay: .02s; }
+.metric-card:nth-child(2) { animation-delay: .06s; }
+.metric-card:nth-child(3) { animation-delay: .10s; }
+.metric-card:nth-child(4) { animation-delay: .14s; }
+.metric-card:nth-child(5) { animation-delay: .18s; }
+.metric-card:nth-child(6) { animation-delay: .22s; }
+
+.product-card { animation: fadeInUp .35s ease backwards; }
+.product-card:nth-child(2) { animation-delay: .04s; }
+.product-card:nth-child(3) { animation-delay: .08s; }
+.product-card:nth-child(4) { animation-delay: .12s; }
+.product-card:nth-child(5) { animation-delay: .16s; }
+
+.history-group { animation: fadeInUp .35s ease backwards; }
+.stat-card { animation: pop .4s ease backwards; }
+.stat-card:nth-child(2) { animation-delay: .05s; }
+.stat-card:nth-child(3) { animation-delay: .10s; }
+.stat-card:nth-child(4) { animation-delay: .15s; }
+.stat-card:nth-child(5) { animation-delay: .20s; }
+.stat-card:nth-child(6) { animation-delay: .25s; }
+
+/* Пульсация FAB продажи */
+.sell-fab { animation: pulse 2.5s infinite; }
+
+/* Плавные переходы для всех интерактивных */
+button, .metric-card, .product-card, .sell-item, .tab { transition-timing-function: cubic-bezier(.2, .8, .2, 1); }
+
+/* Уважение к настройке «уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
