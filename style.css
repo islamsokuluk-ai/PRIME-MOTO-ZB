@@ -433,10 +433,11 @@ body {
   flex: 1; text-align: center; background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 12px; height: 44px; color: var(--text); font-size: 18px; font-weight: 700; outline: none;
 }
-.cart-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.cart-summary > div { display: flex; flex-direction: column; gap: 3px; }
-.cart-summary span { font-size: 12px; }
-.cart-summary strong { font-size: 18px; }
+.cart-summary { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
+.cart-line { display: flex; justify-content: space-between; align-items: center; }
+.cart-line span { font-size: 13px; color: var(--text-dim); }
+.cart-line strong { font-size: 16px; font-weight: 700; }
+.cart-line.big strong { font-size: 18px; }
 
 /* ============ EMPTY STATE ============ */
 .empty-state { text-align: center; padding: 40px 20px; color: var(--text-dim); }
@@ -459,25 +460,88 @@ body {
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast-success { border-color: rgba(0, 200, 83, 0.4); }
-.toast-error { border-color: rgba(255, 77, 94, 0.4); }
-.toast-warn { border-color: rgba(255, 176, 32, 0.4); }
+.toast-error { border-color: rgba(255, 77, 94, 0.45); }
+.toast-warn { border-color: rgba(255, 176, 32, 0.45); }
 
-/* ============ INSTALL BANNER ============ */
-.install-banner {
-  position: fixed; bottom: 90px; left: 16px; right: 16px; z-index: 300;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 16px; border-radius: 18px;
-  background: var(--bg-2); border: 1px solid var(--accent);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-  animation: slideUp .4s ease;
+/* ============ MODAL ============ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,0.65); backdrop-filter: blur(6px);
+  display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0; transition: opacity .25s ease;
 }
-.install-text { display: flex; flex-direction: column; gap: 3px; }
-.install-text strong { font-size: 14px; }
-.install-text span { font-size: 12px; color: var(--text-dim); }
-.install-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.modal-overlay.show { opacity: 1; }
+.modal {
+  width: 100%; max-width: 480px; max-height: 92dvh;
+  border-radius: 24px 24px 0 0; padding: 0;
+  display: flex; flex-direction: column;
+  transform: translateY(40px); transition: transform .3s cubic-bezier(.2,.9,.2,1);
+  overflow: hidden;
+}
+.modal.show { transform: translateY(0); }
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 18px 12px; flex-shrink: 0;
+}
+.modal-head h3 { font-size: 18px; font-weight: 800; }
+.modal-close {
+  width: 36px; height: 36px; border-radius: 12px; border: none;
+  background: var(--surface-2); color: var(--text-dim); font-size: 16px; cursor: pointer;
+}
+.modal-body { padding: 0 18px 12px; overflow-y: auto; flex: 1; }
+.modal-actions {
+  display: flex; gap: 10px; padding: 12px 18px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border); flex-shrink: 0;
+}
+.modal-actions button { flex: 1; }
+.modal-text { font-size: 15px; line-height: 1.5; color: var(--text-dim); }
 
-/* Scrollbar */
-.views::-webkit-scrollbar, .sell-products::-webkit-scrollbar, .modal::-webkit-scrollbar { width: /* ---- Скидка в диалоге продажи ---- */
+/* ============ FORMS ============ */
+.product-form { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.field input, .field textarea {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px; color: var(--text);
+  font-size: 15px; font-family: var(--font); outline: none;
+}
+.field input:focus, .field textarea:focus { border-color: var(--accent); }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.profit-hint { font-size: 13px; color: var(--text-dim); }
+.photo-picker { cursor: pointer; }
+.photo-preview {
+  width: 80px; height: 80px; border-radius: 16px;
+  background: var(--surface-2); border: 1px dashed var(--border);
+  display: grid; place-items: center; overflow: hidden; font-size: 13px; color: var(--text-dim);
+}
+.photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---- Sell dialog ---- */
+.sell-dialog { display: flex; flex-direction: column; gap: 14px; }
+.sell-search { height: 46px; }
+.sell-products { display: flex; flex-direction: column; gap: 8px; max-height: 40dvh; overflow-y: auto; }
+.sell-item {
+  text-align: left; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 14px; cursor: pointer;
+  transition: all .2s ease; font-family: var(--font); color: var(--text);
+}
+.sell-item.active { border-color: var(--accent); background: var(--accent-soft); }
+.sell-item-name { font-weight: 600; font-size: 14px; margin-bottom: 3px; }
+.sell-item-meta { font-size: 13px; }
+.sell-cart { border-radius: 18px; padding: 16px; background: var(--surface); border: 1px solid var(--accent); }
+.cart-name { font-weight: 700; margin-bottom: 12px; }
+.qty-stepper { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.qty-stepper button {
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text); font-size: 22px; cursor: pointer;
+}
+.qty-stepper input {
+  flex: 1; text-align: center; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; height: 44px; color: var(--text); font-size: 18px; font-weight: 700; outline: none;
+}
+
+/* ---- Скидка ---- */
 .discount-row {
   display: flex;
   align-items: center;
@@ -485,21 +549,20 @@ body {
   gap: 12px;
   margin-bottom: 14px;
 }
-
 .discount-row > label {
   font-size: 13px;
   color: var(--text-dim);
   white-space: nowrap;
 }
-
 .discount-controls {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-
 .discount-controls input {
-  width: 72px;
+  width: 72px !important;
+  min-width: 72px;
+  max-width: 72px;
   height: 40px;
   text-align: center;
   padding: 0 8px;
@@ -511,20 +574,18 @@ body {
   font-weight: 600;
   font-family: var(--font);
   outline: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
-
-.discount-controls input:focus {
-  border-color: var(--accent);
-}
-
+.discount-controls input:focus { border-color: var(--accent); }
 .discount-toggle {
   display: flex;
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--border);
   height: 40px;
+  flex-shrink: 0;
 }
-
 .discount-toggle .dtype {
   width: 42px;
   height: 40px;
@@ -538,41 +599,11 @@ body {
   cursor: pointer;
   font-family: var(--font);
   transition: all .2s ease;
+  padding: 0;
 }
-
 .discount-toggle .dtype.active {
   background: var(--accent);
   color: #000;
-}
-
-/* Сводка в корзине */
-.cart-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.cart-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.cart-line span {
-  font-size: 13px;
-  color: var(--text-dim);
-}
-
-.cart-line strong {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.cart-line.big strong {
-  font-size: 18px;
 }
 
 /* Бейдж скидки в истории */
@@ -586,3 +617,20 @@ body {
   background: rgba(255, 77, 94, 0.15);
   color: var(--danger);
 }
+
+/* ============ INSTALL BANNER ============ */
+.install-banner {
+  position: fixed; bottom: 90px; left: 12px; right: 12px; z-index: 60;
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px; border-radius: 18px;
+  background: var(--bg-2); border: 1px solid var(--accent);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: slideUp .4s ease;
+}
+.install-text { display: flex; flex-direction: column; gap: 3px; }
+.install-text strong { font-size: 14px; }
+.install-text span { font-size: 12px; color: var(--text-dim); }
+.install-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+/* Scrollbar */
+.views::-webkit-scrollbar, .sell-products::-webkit-scrollbar, .modal::-webkit-scrollbar { width: 0; }

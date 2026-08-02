@@ -26,7 +26,7 @@ const Sales = (() => {
 
     const unitPrice = Number(product.price) || 0;
     const unitCost  = Number(product.cost)  || 0;
-    const gross     = unitPrice * qty;               // сумма без скидки
+    const gross     = unitPrice * qty;
 
     let discountValue = Math.max(0, Number(discount.value) || 0);
     let discountAmount = 0;
@@ -35,7 +35,6 @@ const Sales = (() => {
       discountValue = Math.min(discountValue, 100);
       discountAmount = gross * (discountValue / 100);
     } else {
-      // фиксированная сумма — не больше общей суммы
       discountAmount = Math.min(discountValue, gross);
     }
 
@@ -49,7 +48,7 @@ const Sales = (() => {
       productName: product.name,
       sku: product.sku,
       qty,
-      price: unitPrice,                    // оригинальная цена за единицу
+      price: unitPrice,
       cost: unitCost,
       discountType: discount.type || 'percent',
       discountValue: discountValue,
@@ -108,7 +107,7 @@ const Sales = (() => {
 
     let selected = preselectId ? products.find((p) => p.id === preselectId) : null;
     let qty = 1;
-    let discountType = 'percent';   // 'percent' | 'fixed'
+    let discountType = 'percent';
     let discountValue = 0;
 
     function renderList(q = '') {
@@ -172,7 +171,7 @@ const Sales = (() => {
 
       const t = calcTotals();
 
-            cart.innerHTML = `
+      cart.innerHTML = `
         <div class="cart-name">${UI.esc(selected.name)}</div>
 
         <div class="qty-stepper">
@@ -215,7 +214,6 @@ const Sales = (() => {
         </div>
       `;
 
-      // Количество
       cart.querySelector('#qtyMinus').onclick = () => { qty = Math.max(1, qty - 1); renderCart(); };
       cart.querySelector('#qtyPlus').onclick  = () => { qty = Math.min(selected.qty, qty + 1); renderCart(); };
       cart.querySelector('#qtyInput').oninput = (e) => {
@@ -223,14 +221,12 @@ const Sales = (() => {
       };
       cart.querySelector('#qtyInput').onblur = () => renderCart();
 
-      // Скидка
       const discInput = cart.querySelector('#discountInput');
       discInput.oninput = (e) => {
         discountValue = Math.max(0, Number(e.target.value) || 0);
       };
       discInput.onblur = () => renderCart();
 
-      // Переключатель % / ₽
       cart.querySelectorAll('.dtype').forEach((btn) => {
         btn.onclick = () => {
           discountType = btn.dataset.type;
@@ -242,7 +238,7 @@ const Sales = (() => {
     renderList();
     renderCart();
 
-    const m = UI.modal({
+    UI.modal({
       title: 'Оформить продажу',
       body: wrap,
       actions: [
@@ -295,7 +291,6 @@ const Sales = (() => {
       return;
     }
 
-    // Группировка по дням
     const groups = {};
     items.forEach((s) => {
       const key = UI.fmtDate(s.date);
