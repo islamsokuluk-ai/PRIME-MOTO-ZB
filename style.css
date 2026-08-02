@@ -478,3 +478,72 @@ body {
 
 /* Scrollbar */
 .views::-webkit-scrollbar, .sell-products::-webkit-scrollbar, .modal::-webkit-scrollbar { width: 0; }
+/* ---- Скидка в диалоге продажи ---- */
+.discount-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+.discount-row label {
+  font-size: 0.9rem;
+  color: var(--muted, #999);
+}
+.discount-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.discount-controls input {
+  width: 80px;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(0,0,0,0.25);
+  color: inherit;
+  font-size: 1rem;
+}
+.discount-toggle {
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.discount-toggle .dtype {
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 42px;
+}
+.discount-toggle .dtype.active {
+  background: var(--accent, #3b82f6);
+  color: #fff;
+}
+
+.cart-line {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.cart-summary {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+
+/* Бейдж скидки в истории */
+.discount-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
