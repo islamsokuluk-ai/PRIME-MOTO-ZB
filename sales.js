@@ -172,7 +172,7 @@ const Sales = (() => {
 
       const t = calcTotals();
 
-      cart.innerHTML = `
+            cart.innerHTML = `
         <div class="cart-name">${UI.esc(selected.name)}</div>
 
         <div class="qty-stepper">
@@ -195,21 +195,21 @@ const Sales = (() => {
 
         <div class="cart-summary">
           ${t.discountAmount > 0 ? `
-            <div class="cart-line muted">
+            <div class="cart-line">
               <span>Без скидки</span>
-              <span style="text-decoration:line-through">${UI.money(t.gross)}</span>
+              <strong style="text-decoration:line-through;opacity:.6">${UI.money(t.gross)}</strong>
             </div>
             <div class="cart-line">
               <span>Скидка</span>
               <strong class="warn">−${UI.money(t.discountAmount)}</strong>
             </div>
           ` : ''}
-          <div class="cart-line">
-            <span class="muted">Выручка</span>
+          <div class="cart-line big">
+            <span>Выручка</span>
             <strong>${UI.money(t.revenue)}</strong>
           </div>
-          <div class="cart-line">
-            <span class="muted">Прибыль</span>
+          <div class="cart-line big">
+            <span>Прибыль</span>
             <strong class="accent">${UI.money(t.profit)}</strong>
           </div>
         </div>
