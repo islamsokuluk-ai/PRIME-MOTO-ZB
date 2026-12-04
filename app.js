@@ -85,7 +85,7 @@ const App = (() => {
   async function init() {
     registerSW();
     await DB.open();
-Cloud.init().catch(err => console.warn('[Cloud]', err));
+// Cloud.init().catch(err => console.warn('[Cloud]', err));
 await Team.init();
     await Settings.init();
     Search.init();
