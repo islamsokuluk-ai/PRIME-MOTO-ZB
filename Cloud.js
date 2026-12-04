@@ -78,7 +78,7 @@ const Cloud = (() => {
     if (!session || !shop || internal) return;
     clearTimeout(timer); timer = setTimeout(() => syncNow(false), 2000);
     status(navigator.onLine ? 'Изменения сохранены локально. Ожидается синхронизация…' : 'Офлайн. Изменения отправятся после подключения.', 'pending');
-  }  }
+  }  
 
   async function init() {
     buildPanel(); installDBHooks();
