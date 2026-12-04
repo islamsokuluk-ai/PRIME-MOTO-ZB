@@ -10,6 +10,7 @@ const CACHE_STATIC = `${VERSION}-static`;
 const SHELL = [
   './',
   './index.html',
+  './cloud.js',
   './manifest.json',
   './favicon.png',
   './style.css',
