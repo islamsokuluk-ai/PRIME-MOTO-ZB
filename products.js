@@ -35,6 +35,7 @@ const Products = (() => {
 
   /* ---- Сохранение товара ---- */
   async function save(data, id = null) {
+    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
     const now = Date.now();
     if (id) {
       const existing = await byId(id);
@@ -62,11 +63,13 @@ const Products = (() => {
   }
 
   async function remove(id) {
+    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
     await DB.remove(DB.STORES.products, id);
   }
 
   /* ---- Пополнение остатка (закупка) ---- */
   async function restock(id, addQty, newCost = null) {
+    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
     const p = await byId(id);
     if (!p) return;
     p.qty = (Number(p.qty) || 0) + (Number(addQty) || 0);
@@ -169,15 +172,15 @@ const Products = (() => {
 
         <div class="product-numbers">
           <div><span class="muted">Продажа</span><strong>${UI.money(p.price)}</strong></div>
-          <div><span class="muted">Прибыль</span><strong class="accent">${UI.money(profit)}</strong></div>
+          ${Team.can('manageProducts') ? `<div><span class="muted">Прибыль</span><strong class="accent">${UI.money(profit)}</strong></div>` : '<div><span class="muted">Категория</span><strong>—</strong></div>'}
           <div><span class="muted">Остаток</span><strong class="${low ? 'warn' : ''}">${UI.num(p.qty)} шт</strong></div>
         </div>
 
-        <div class="product-actions">
+        ${Team.can('manageProducts') ? `<div class="product-actions">
           <button class="btn-ghost small" data-restock="${p.id}">Пополнить</button>
           <button class="btn-ghost small" data-edit="${p.id}">Изменить</button>
           <button class="btn-ghost small danger" data-del="${p.id}">Удалить</button>
-        </div>
+        </div>` : ''}
       </article>
     `;
   }
@@ -187,6 +190,7 @@ const Products = (() => {
      ========================================================= */
 
   async function openForm(id = null) {
+    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к изменению склада', 'warn'); return; }
     const p = id ? await byId(id) : null;
     const isEdit = !!p;
 
@@ -211,9 +215,9 @@ const Products = (() => {
       </div>
 
       <div class="row-2">
-        <div class="field"><label>Закупка (₽) *</label>
+        <div class="field"><label>Закупка (сом) *</label>
           <input name="cost" type="number" min="0" step="1" required value="${p?.cost ?? ''}" /></div>
-        <div class="field"><label>Продажа (₽) *</label>
+        <div class="field"><label>Продажа (сом) *</label>
           <input name="price" type="number" min="0" step="1" required value="${p?.price ?? ''}" /></div>
       </div>
 
@@ -315,6 +319,7 @@ const Products = (() => {
 
   /* ---- Пополнение остатка ---- */
   async function openRestock(id) {
+    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к изменению склада', 'warn'); return; }
     const p = await byId(id);
     if (!p) return;
 
@@ -349,6 +354,7 @@ const Products = (() => {
   }
 
   function _confirmDelete(id) {
+    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к удалению товара', 'warn'); return; }
     UI.confirm('Удалить товар? Действие необратимо.', async () => {
       await remove(id);
       UI.toast('Товар удалён', 'success');

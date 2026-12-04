@@ -3,7 +3,7 @@
    Кэширует оболочку приложения для полной офлайн-работы.
    ============================================================ */
 
-const VERSION = 'prime-moto-v1.1.0';   // было v1.0.0
+const VERSION = 'prime-moto-v2.0.0';   // было v1.0.0
 const CACHE_STATIC = `${VERSION}-static`;
 
 // Список файлов оболочки (App Shell)
@@ -20,6 +20,9 @@ const SHELL = [
   './products.js',
   './sales.js',
   './stats.js',
+  './finance.js',
+  './team.js',
+  './assistant.js',
   './backup.js',
   './ui.js',
   './search.js',

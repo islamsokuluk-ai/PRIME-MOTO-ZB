@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
-  <meta name="description" content="PRIME MOTO — CRM система для магазина мотозапчастей" />
+  <meta name="theme-color" content="#080b0a" />
+  <meta name="description" content="PRIME MOTO CRM 2.0 — управление товарами, продажами, расходами и складом магазина мотозапчастей" />
 
   <!-- PWA / iOS -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="PRIME MOTO" />
   <link rel="apple-touch-icon" href="icon-192.png" />
 
-  <title>PRIME MOTO CRM</title>
+  <title>PRIME MOTO CRM 2.0</title>
 
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="favicon.png" type="image/png" />
@@ -165,10 +165,60 @@
         </div>
       </section>
 
+      <!-- ---------- FINANCE ---------- -->
+      <section class="view" id="view-finance" data-view="finance">
+        <div class="section-head"><div><h2>Финансы</h2><span class="muted">Доходы, расходы и возвраты</span></div><button class="btn-primary small" id="addExpenseBtn">+ Расход</button></div>
+        <div class="segmented glass" id="financeRange">
+          <button class="seg" data-range="today">Сегодня</button><button class="seg" data-range="week">7 дней</button><button class="seg active" data-range="month">Месяц</button><button class="seg" data-range="all">Всё</button>
+        </div>
+        <div class="stats-grid finance-stats" id="financeStats"></div>
+        <p class="muted finance-note">Валовая прибыль рассчитывается с учётом закупочной себестоимости проданных товаров. Чистая прибыль = валовая прибыль − внесённые операционные расходы.</p>
+        <div class="panel glass"><div class="panel-head"><h3>Расходы</h3><span class="muted">Последние 30</span></div><div id="expensesList" class="finance-list"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Оформить возврат</h3><span class="muted">По истории продаж</span></div><div id="returnCandidates" class="finance-list"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>История возвратов</h3></div><div id="returnsList" class="finance-list"></div></div>
+      </section>
+
+      <!-- ---------- TEAM ---------- -->
+      <section class="view" id="view-team" data-view="team">
+        <div class="section-head"><div><h2>Команда</h2><span class="muted">Сотрудники и уровни доступа</span></div><button class="btn-primary small" id="addEmployeeBtn">+ Сотрудник</button></div>
+        <div class="panel glass"><div class="panel-head"><h3>Профили сотрудников</h3></div><p class="muted team-notice" id="teamNotice"></p><div id="teamList" class="team-list"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Права доступа</h3></div><div class="permission-list">
+          <div><strong>Владелец</strong><span>Полный доступ, включая управление командой</span></div>
+          <div><strong>Администратор</strong><span>Товары, финансы и аналитика</span></div>
+          <div><strong>Продавец</strong><span>Продажи, просмотр каталога и истории</span></div>
+        </div></div>
+        <div class="notice-card">Профили и роли в этой версии работают локально в браузере. Это удобное разграничение интерфейса, но не защищённая авторизация для нескольких устройств.</div>
+      </section>
+
+      <!-- ---------- ASSISTANT ---------- -->
+      <section class="view" id="view-assistant" data-view="assistant">
+        <div class="section-head"><div><h2>AI-помощник</h2><span class="muted">Ответы по данным PRIME MOTO</span></div></div>
+        <div class="assistant-hero glass"><div class="assistant-orb">✦</div><div><strong>Помощник магазина</strong><p>Спросите о прибыли, продажах или остатках на складе.</p></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Быстрые вопросы</h3></div><div class="prompt-chips">
+          <button class="chip-button" data-assistant-prompt="Какие товары заканчиваются?">Что заканчивается?</button>
+          <button class="chip-button" data-assistant-prompt="Какая чистая прибыль за месяц?">Прибыль за месяц</button>
+          <button class="chip-button" data-assistant-prompt="Что продаётся лучше всего?">Топ товаров</button>
+          <button class="chip-button" data-assistant-prompt="Какие расходы за месяц?">Расходы</button>
+        </div><div class="assistant-input-row"><textarea id="assistantQuestion" rows="2" placeholder="Напишите вопрос..."></textarea><button class="btn-primary" id="assistantAsk">Спросить</button></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Ответ</h3><span class="badge">Локальный режим</span></div><div class="assistant-answer" id="assistantAnswer">Здесь появятся подсказки на основе данных твоего магазина.</div></div>
+        <div class="notice-card">Сейчас помощник анализирует данные прямо в браузере и не отправляет их наружу. Это локальный помощник с готовыми сценариями, а не подключённая облачная языковая модель.</div>
+      </section>
+
       <!-- ---------- SETTINGS ---------- -->
       <section class="view" id="view-settings" data-view="settings">
         <div class="section-head">
           <h2>Настройки</h2>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Рабочие разделы</h3><span class="muted">CRM 2.0</span></div>
+          <div class="shortcut-grid">
+            <button class="shortcut-card" data-goto="history"><span>🧾</span><strong>История продаж</strong><small>Чеки и возвраты</small></button>
+            <button class="shortcut-card" data-goto="finance"><span>💰</span><strong>Финансы</strong><small>Расходы и прибыль</small></button>
+            <button class="shortcut-card" data-goto="stats"><span>📊</span><strong>Аналитика</strong><small>Показатели магазина</small></button>
+            <button class="shortcut-card" data-goto="team"><span>👥</span><strong>Команда</strong><small>Сотрудники и роли</small></button>
+            <button class="shortcut-card" data-goto="assistant"><span>✨</span><strong>AI-помощник</strong><small>Подсказки по данным</small></button>
+          </div>
         </div>
 
         <div class="panel glass">
@@ -195,8 +245,13 @@
         </div>
 
         <div class="panel glass">
+          <div class="panel-head"><h3>Хранение данных</h3><span class="badge">Локально</span></div>
+          <p class="muted" style="font-size:12px;line-height:1.55">Сейчас товары, продажи, расходы и сотрудники сохраняются в браузере на этом устройстве. Облачная синхронизация ещё не подключена. Перед переносом на другое устройство экспортируйте резервную копию.</p>
+        </div>
+
+        <div class="panel glass">
           <div class="setting-row">
-            <div><strong>Версия приложения</strong><span class="muted" id="appVersion">1.0.0</span></div>
+            <div><strong>Версия приложения</strong><span class="muted" id="appVersion">2.0.0</span></div>
             <span class="badge" id="offlineBadge">офлайн-режим</span>
           </div>
         </div>
@@ -239,6 +294,9 @@
   <script src="products.js"></script>
   <script src="sales.js"></script>
   <script src="stats.js"></script>
+  <script src="finance.js"></script>
+  <script src="team.js"></script>
+  <script src="assistant.js"></script>
   <script src="search.js"></script>
   <script src="backup.js"></script>
   <script src="settings.js"></script>

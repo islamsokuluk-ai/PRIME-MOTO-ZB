@@ -7,7 +7,7 @@ const UI = (() => {
   /* ---- Форматирование денег ---- */
   function money(n) {
     n = Number(n) || 0;
-    return n.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' ₽';
+    return n.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' сом';
   }
 
   function num(n) {

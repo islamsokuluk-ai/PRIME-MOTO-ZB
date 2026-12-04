@@ -18,6 +18,7 @@ const Sales = (() => {
 
   /* ---- Создание продажи (с поддержкой скидки) ---- */
   async function create(productId, qty, discount = { type: 'percent', value: 0 }) {
+    if (!Team.can('sell')) { UI.toast('Нет доступа к оформлению продаж', 'warn'); return null; }
     const product = await Products.byId(productId);
     if (!product) { UI.toast('Товар не найден', 'error'); return null; }
     qty = Number(qty) || 0;
@@ -55,6 +56,10 @@ const Sales = (() => {
       discountAmount: Math.round(discountAmount),
       revenue,
       profit,
+      returnedQty: 0,
+      returnedRevenue: 0,
+      returnedProfit: 0,
+      soldBy: Team.current()?.name || 'Владелец',
       date: Date.now()
     };
 
@@ -64,6 +69,14 @@ const Sales = (() => {
   }
 
   async function remove(id) {
+    if (!Team.can('manageFinance')) throw new Error('Удалять продажи может администратор или владелец.');
+    const sale = await DB.get(DB.STORES.sales, id);
+    if (sale?.productId) {
+      const restockQty = Math.max(0, (Number(sale.qty) || 0) - (Number(sale.returnedQty) || 0));
+      if (restockQty) await Products.restock(sale.productId, restockQty);
+    }
+    const linkedReturns = await DB.getAll(DB.STORES.returns);
+    for (const row of linkedReturns.filter((x) => x.saleId === id)) await DB.remove(DB.STORES.returns, row.id);
     await DB.remove(DB.STORES.sales, id);
   }
 
@@ -77,7 +90,7 @@ const Sales = (() => {
     } else if (range === 'week') {
       from = now.getTime() - 7 * 864e5;
     } else if (range === 'month') {
-      from = now.getTime() - 30 * 864e5;
+      from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     }
     return sales.filter((s) => s.date >= from);
   }
@@ -87,6 +100,7 @@ const Sales = (() => {
      ========================================================= */
 
   async function openSell(preselectId = null) {
+    if (!Team.can('sell')) { UI.toast('Нет доступа к оформлению продаж', 'warn'); return; }
     const products = (await Products.all()).filter((p) => p.qty > 0);
 
     if (!products.length) {
@@ -187,7 +201,7 @@ const Sales = (() => {
                    value="${discountValue}" placeholder="0" />
             <div class="discount-toggle">
               <button type="button" class="dtype ${discountType === 'percent' ? 'active' : ''}" data-type="percent">%</button>
-              <button type="button" class="dtype ${discountType === 'fixed' ? 'active' : ''}" data-type="fixed">₽</button>
+              <button type="button" class="dtype ${discountType === 'fixed' ? 'active' : ''}" data-type="fixed">сом</button>
             </div>
           </div>
         </div>
@@ -207,10 +221,10 @@ const Sales = (() => {
             <span>Выручка</span>
             <strong>${UI.money(t.revenue)}</strong>
           </div>
-          <div class="cart-line big">
+          ${Team.can('manageFinance') ? `<div class="cart-line big">
             <span>Прибыль</span>
             <strong class="accent">${UI.money(t.profit)}</strong>
-          </div>
+          </div>` : ''}
         </div>
       `;
 
@@ -298,7 +312,7 @@ const Sales = (() => {
     });
 
     listEl.innerHTML = Object.entries(groups).map(([day, sales]) => {
-      const dayRevenue = sales.reduce((a, s) => a + s.revenue, 0);
+      const dayRevenue = sales.reduce((a, s) => a + Math.max(0, s.revenue - (s.returnedRevenue || 0)), 0);
       return `
         <div class="history-group">
           <div class="history-day">
@@ -320,13 +334,14 @@ const Sales = (() => {
                   <div class="hi-meta">
                     ${UI.fmtTime(s.date)} · ${UI.num(s.qty)} шт × ${UI.money(s.price)}
                     ${hasDiscount ? `<span class="discount-badge">${discountLabel}</span>` : ''}
+                    ${(s.returnedQty || 0) > 0 ? `<span class="discount-badge">Возврат: ${UI.num(s.returnedQty)} шт</span>` : ''}
                   </div>
                 </div>
                 <div class="hi-side">
-                  <div class="hi-rev">${UI.money(s.revenue)}</div>
-                  <div class="hi-profit accent">+${UI.money(s.profit)}</div>
+                  <div class="hi-rev">${UI.money(Math.max(0, s.revenue - (s.returnedRevenue || 0)))}</div>
+                  ${Team.can('manageFinance') ? `<div class="hi-profit accent">+${UI.money(s.profit - (s.returnedProfit || 0))}</div>` : ''}
                 </div>
-                <button class="hi-del" data-del="${s.id}" title="Удалить">✕</button>
+                ${Team.can('manageFinance') ? `<button class="hi-del" data-del="${s.id}" title="Удалить">✕</button>` : ''}
               </div>
             `;
           }).join('')}
@@ -336,7 +351,7 @@ const Sales = (() => {
 
     listEl.querySelectorAll('[data-del]').forEach((b) =>
       b.addEventListener('click', () => {
-        UI.confirm('Удалить эту продажу из истории?', async () => {
+        UI.confirm('Удалить продажу из истории? Не возвращённый товар будет добавлен обратно на склад.', async () => {
           await remove(b.dataset.del);
           UI.toast('Запись удалена', 'success');
           App.refresh();
