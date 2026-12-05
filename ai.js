@@ -10,7 +10,8 @@ const AI = (() => {
   const LS_KEY = 'pm_ai_key';
   const LS_MODEL = 'pm_ai_model';
   const LS_URL = 'pm_ai_url';
-  const DEFAULT_MODEL = 'gemini-2.5-flash';
+  const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+```[span_8](start_span)[span_8](end_span)
   const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
   let history = [];
