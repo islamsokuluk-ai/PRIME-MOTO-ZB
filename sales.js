@@ -272,84 +272,149 @@ const Sales = (() => {
      ========================================================= */
 
   async function renderHistory(filterText = '', range = 'all') {
-    await all();
     const listEl = document.getElementById('historyList');
     const countEl = document.getElementById('historyCount');
 
-    let items = inRange(_cache, range);
-    const q = filterText.trim().toLowerCase();
-    if (q) {
-      items = items.filter((s) =>
-        s.productName.toLowerCase().includes(q) ||
-        (s.sku || '').toLowerCase().includes(q));
-    }
+    if (!listEl) return;
 
-    if (countEl) countEl.textContent = `${items.length} записей`;
+    try {
+      await all();
 
-    if (!items.length) {
-      listEl.innerHTML = UI.empty('Продаж пока нет', '🧾');
-      return;
-    }
+      // Защита от повреждённых и старых записей
+      const records = _cache.filter(s =>
+        s && typeof s === 'object'
+      );
 
-    const groups = {};
-    items.forEach((s) => {
-      const key = UI.fmtDate(s.date);
-      (groups[key] = groups[key] || []).push(s);
-    });
+      let items = inRange(records, range);
 
-    listEl.innerHTML = Object.entries(groups).map(([day, sales]) => {
-      const dayRevenue = sales.reduce((a, s) => a + s.revenue, 0);
-      return `
-        <div class="history-group">
-          <div class="history-day">
-            <span>${day}</span>
-            <span class="accent">${UI.money(dayRevenue)}</span>
-          </div>
-          ${sales.map((s) => {
-            const hasDiscount = (s.discountAmount || 0) > 0;
-            const discountLabel = hasDiscount
-              ? (s.discountType === 'percent'
-                  ? `−${s.discountValue}%`
-                  : `−${UI.money(s.discountAmount)}`)
-              : '';
+      const q = String(filterText || '').trim().toLowerCase();
 
-            return `
-              <div class="history-item glass" data-id="${s.id}">
-                <div class="hi-main">
-                  <div class="hi-name">${UI.esc(s.productName)}</div>
-                  <div class="hi-meta">
-                    ${UI.fmtTime(s.date)} · ${UI.num(s.qty)} шт × ${UI.money(s.price)}
-                    ${hasDiscount ? `<span class="discount-badge">${discountLabel}</span>` : ''}
-                  </div>
-                </div>
-                <div class="hi-side">
-                  <div class="hi-rev">${UI.money(s.revenue)}</div>
-                  <div class="hi-profit accent">+${UI.money(s.profit)}</div>
-                </div>
-                <button class="hi-del" data-del="${s.id}" title="Удалить">✕</button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }).join('');
+      if (q) {
+        items = items.filter(s => {
+          const name = String(s.productName || s.name || 'Товар').toLowerCase();
+          const sku = String(s.sku || '').toLowerCase();
 
-    listEl.querySelectorAll('[data-del]').forEach((b) =>
-      b.addEventListener('click', () => {
-        const sale = _cache.find((x) => x.id === b.dataset.del);
-        UI.modal({
-          title: 'Удалить продажу?',
-          body: `<p class="modal-text">${UI.esc(sale?.productName || '')} — ${UI.num(sale?.qty)} шт. Вернуть товар на склад?</p>`,
-          actions: [
-            { label: 'Отмена', class: 'btn-ghost', onClick: (c) => c() },
-            { label: 'Удалить', class: 'btn-secondary', onClick: async (c) => {
-                await remove(b.dataset.del); UI.toast('Запись удалена', 'success'); c(); App.refresh(); } },
-            { label: 'Удалить и вернуть', class: 'btn-primary', onClick: async (c) => {
-                if (sale) await Products.restock(sale.productId, sale.qty, null, false);
-                await remove(b.dataset.del); UI.toast('Удалено, товар возвращён на склад', 'success'); c(); App.refresh(); } }
-          ]
+          return name.includes(q) || sku.includes(q);
         });
-      }));
+      }
+
+      if (countEl) {
+        countEl.textContent = `${items.length} записей`;
+      }
+
+      if (!items.length) {
+        listEl.innerHTML = UI.empty('Продаж пока нет', '🧾');
+        return;
+      }
+
+      const groups = {};
+
+      items.forEach(s => {
+        const timestamp = Number(s.date);
+        const validDate = Number.isFinite(timestamp) && timestamp > 0;
+
+        const day = validDate
+          ? UI.fmtDate(timestamp)
+          : 'Дата неизвестна';
+
+        (groups[day] = groups[day] || []).push(s);
+      });
+
+      listEl.innerHTML = Object.entries(groups).map(([day, sales]) => {
+
+        const dayRevenue = sales.reduce(
+          (a, s) => a + (Number(s.revenue) || 0), 0
+        );
+
+        return `
+          <div class="history-group">
+            <div class="history-day">
+              <span>${UI.esc(day)}</span>
+              <span class="accent">${UI.money(dayRevenue)}</span>
+            </div>
+
+            ${sales.map(s => {
+
+              const name = String(s.productName || s.name || 'Товар');
+              const timestamp = Number(s.date);
+              const validDate = Number.isFinite(timestamp) && timestamp > 0;
+
+              const hasDiscount = Number(s.discountAmount) > 0;
+
+              const discountLabel = hasDiscount
+                ? (s.discountType === 'percent'
+                    ? `−${Number(s.discountValue) || 0}%`
+                    : `−${UI.money(s.discountAmount)}`)
+                : '';
+
+              const qty = Number(s.qty) || 0;
+              const price = Number(s.price) || 0;
+              const revenue = Number(s.revenue) || 0;
+              const profit = Number(s.profit) || 0;
+
+              return `
+                <div class="history-item glass" data-id="${UI.esc(s.id || '')}">
+                  <div class="hi-main">
+                    <div class="hi-name">${UI.esc(name)}</div>
+
+                    <div class="hi-meta">
+                      ${validDate ? UI.fmtTime(timestamp) : '--:--'}
+                      · ${UI.num(qty)} шт × ${UI.money(price)}
+
+                      ${hasDiscount
+                        ? `<span class="discount-badge">${discountLabel}</span>`
+                        : ''}
+                    </div>
+                  </div>
+
+                  <div class="hi-side">
+                    <div class="hi-rev">${UI.money(revenue)}</div>
+                    <div class="hi-profit accent">
+                      +${UI.money(profit)}
+                    </div>
+                  </div>
+
+                  ${s.id ? `
+                    <button class="hi-del"
+                      data-del="${UI.esc(s.id)}"
+                      title="Удалить">✕</button>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+      }).join('');
+
+      listEl.querySelectorAll('[data-del]').forEach(b => {
+
+        b.addEventListener('click', () => {
+
+          UI.confirm('Удалить эту продажу из истории?', async () => {
+
+            await remove(b.dataset.del);
+
+            UI.toast('Запись удалена', 'success');
+
+            App.refresh();
+
+          }, 'Удалить');
+
+        });
+
+      });
+
+    } catch (error) {
+
+      console.error('[PRIME MOTO] Ошибка истории продаж:', error);
+
+      listEl.innerHTML = UI.empty(
+        'Не удалось загрузить историю. Попробуйте обновить страницу.',
+        '⚠️'
+      );
+
+    }
   }
 
   return { all, cache, create, remove, inRange, openSell, renderHistory };
