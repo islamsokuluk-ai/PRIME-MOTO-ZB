@@ -1,5 +1,5 @@
 /* ============================================================
-   PRIME MOTO CRM — ИИ-помощник (Claude)
+   PRIME MOTO CRM — ИИ-помощник (Gemini)
    Работает прямо из браузера. Ключ API хранится ТОЛЬКО в
    localStorage этого устройства (не попадает в экспорт JSON
    и в GitHub). В ИИ уходит краткая сводка по магазину.
@@ -10,8 +10,8 @@ const AI = (() => {
   const LS_KEY = 'pm_ai_key';
   const LS_MODEL = 'pm_ai_model';
   const LS_URL = 'pm_ai_url';
-  const DEFAULT_MODEL = 'claude-sonnet-5-5';
-  const DEFAULT_URL = 'https://api.anthropic.com/v1/messages';
+  const DEFAULT_MODEL = 'gemini-2.5-flash';
+  const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
   let history = [];
   let busy = false;
@@ -20,12 +20,17 @@ const AI = (() => {
     get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
     set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} }
   };
+
   const cfg = () => ({
-    key: ls.get(LS_KEY),
-    model: ls.get(LS_MODEL) || DEFAULT_MODEL,
-    url: ls.get(LS_URL) || DEFAULT_URL
+    key: (ls.get(LS_KEY) || '').trim(),
+    model: (ls.get(LS_MODEL) || '').trim() || DEFAULT_MODEL,
+    url: (ls.get(LS_URL) || '').trim()
   });
-  const ready = () => { const c = cfg(); return !!c.key || c.url !== DEFAULT_URL; };
+
+  const ready = () => {
+    const c = cfg();
+    return !!c.key || !!c.url;
+  };
 
   const SYSTEM = `Ты — финансовый и товарный аналитик магазина мотозапчастей PRIME MOTO. Валюта — рубли (₽).
 Отвечай по-русски, коротко и конкретно, как опытный управляющий. Опирайся ТОЛЬКО на данные из блока ДАННЫЕ; если данных не хватает — так и скажи, ничего не выдумывай.
@@ -75,43 +80,72 @@ const AI = (() => {
     });
   }
 
-  /* ---------- Запрос к API ---------- */
+  function resolveEndpoint(c) {
+    if (c.url) {
+      if (c.url.includes(':generateContent')) return c.url;
+      const base = c.url.replace(/\/+$/, '');
+      if (/\/models$/i.test(base)) {
+        return `${base}/${encodeURIComponent(c.model)}:generateContent`;
+      }
+      return base;
+    }
+    return `${DEFAULT_BASE_URL}/${encodeURIComponent(c.model)}:generateContent`;
+  }
+
+  /* ---------- Запрос к Gemini API ---------- */
   async function ask(userText) {
     const c = cfg();
     const context = await buildContext();
-    const headers = {
-      'content-type': 'application/json',
-      'anthropic-version': '2023-06-01',
-      'anthropic-dangerous-direct-browser-access': 'true'
-    };
-    if (c.key) headers['x-api-key'] = c.key;
+    const endpoint = resolveEndpoint(c);
 
-    const res = await fetch(c.url, {
+    const headers = {
+      'Content-Type': 'application/json'
+    };
+    if (c.key) headers['x-goog-api-key'] = c.key;
+
+    const contents = history
+      .filter((m) => !m.error && m.text)
+      .slice(-10)
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: String(m.text) }]
+      }));
+
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        model: c.model,
-        max_tokens: 1500,
-        system: `${SYSTEM}\n\nДАННЫЕ:\n${context}`,
-        messages: history.filter((m) => !m.error).slice(-10).map((m) => ({ role: m.role, content: m.text }))
+        systemInstruction: {
+          parts: [{ text: `${SYSTEM}\n\nДАННЫЕ:\n${context}` }]
+        },
+        contents,
+        generationConfig: {
+          maxOutputTokens: 1500
+        }
       })
     });
 
     if (!res.ok) {
       let detail = '';
-      try { detail = (await res.json())?.error?.message || ''; } catch {}
+      try {
+        const errJson = await res.json();
+        detail = errJson?.error?.message || '';
+      } catch {}
       const map = {
-        401: 'Неверный ключ API. Проверьте ключ в настройках ИИ.',
-        403: 'Доступ запрещён для этого ключа.',
-        404: 'Модель не найдена. Проверьте название модели в настройках ИИ.',
-        429: 'Слишком много запросов или закончился лимит. Попробуйте позже.',
-        529: 'Сервис перегружен. Попробуйте через минуту.'
+        400: 'Некорректный запрос к Gemini API. Проверьте модель и адрес.',
+        401: 'Неверный ключ API. Проверьте ключ Gemini в настройках ИИ.',
+        403: 'Доступ запрещён для этого ключа или региона.',
+        404: 'Модель или адрес API не найдены. Проверьте название модели.',
+        429: 'Слишком много запросов или исчерпан лимит. Попробуйте позже.',
+        503: 'Сервис Gemini временно перегружен. Попробуйте через минуту.'
       };
       throw new Error((map[res.status] || `Ошибка ${res.status}`) + (detail ? `\n(${detail})` : ''));
     }
+
     const data = await res.json();
-    return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim()
-      || 'Пустой ответ.';
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const textOut = parts.map((p) => p.text || '').join('').trim();
+    return textOut || 'Пустой ответ.';
   }
 
   /* ---------- Мини-Markdown ---------- */
@@ -170,9 +204,9 @@ const AI = (() => {
       const answer = await ask(text);
       history.push({ role: 'assistant', text: answer });
     } catch (e) {
-      history.pop(); // не отправляем неудачный вопрос повторно в контекст
+      history.pop();
       history.push({ role: 'assistant', text: '⚠️ ' + (e.message === 'Failed to fetch'
-        ? 'Не удалось связаться с ИИ. Проверьте интернет и адрес API.' : e.message), error: true });
+        ? 'Не удалось связаться с ИИ. Проверьте интернет, ключ или прокси.' : e.message), error: true });
     }
     busy = false;
     renderChat();
@@ -198,7 +232,7 @@ const AI = (() => {
   function render() {
     const c = cfg();
     const box = document.getElementById('aiSetupBox');
-    document.getElementById('aiKey').value = c.key;
+    document.getElementById('aiKey').value = ls.get(LS_KEY);
     document.getElementById('aiModel').value = ls.get(LS_MODEL);
     document.getElementById('aiModel').placeholder = DEFAULT_MODEL;
     document.getElementById('aiUrl').value = ls.get(LS_URL);
