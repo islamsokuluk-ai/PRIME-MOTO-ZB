@@ -167,49 +167,34 @@ const App = (() => {
     const splash = document.getElementById('splash');
     const app = document.getElementById('app');
     setTimeout(() => {
-      splash.classList.add('hide');
-      app.classList.remove('hidden');
-      setTimeout(() => splash.remove(), 500);
+      if (splash) splash.classList.add('hide');
+      if (app) app.classList.remove('hidden');
+      setTimeout(() => splash?.remove(), 500);
     }, 1400);
   }
 
   /* ---- Инициализация ---- */
   async function init() {
-  registerSW();
-  bindEvents();
-  bindInstall();
-  bindConnectivity();
-
-  try {
-    await DB.open();
-    await Settings.init();
-    Search.init();
-    Finance.init();
-    AI.init();
-    Cloud.init();
-    await render('dashboard');
-  } catch (err) {
-    console.error('[App] Ошибка инициализации:', err);
-    if (window.UI?.toast) UI.toast('Ошибка запуска, проверьте данные', 'error');
-  } finally {
-    hideSplash();
-  }
-
-  setTimeout(() => Backup.remind(), 4000);
-  Cloud.start();
-}
+    registerSW();
     bindEvents();
     bindInstall();
     bindConnectivity();
 
-    // Если база пуста — предложить демо
-    const cnt = await DB.count(DB.STORES.products);
-    if (cnt === 0) {
-      // тихо не сидим — пользователь может загрузить демо в настройках
+    try {
+      await DB.open();
+      await Settings.init();
+      Search.init();
+      Finance.init();
+      AI.init();
+      Cloud.init();
+      await render('dashboard');
+    } catch (err) {
+      console.error('[App] Ошибка инициализации:', err);
+      if (window.UI?.toast) UI.toast('Ошибка запуска, проверьте данные', 'error');
+    } finally {
+      hideSplash();
     }
 
-    await render('dashboard');
-    hideSplash();
     setTimeout(() => Backup.remind(), 4000);
     Cloud.start();
   }
