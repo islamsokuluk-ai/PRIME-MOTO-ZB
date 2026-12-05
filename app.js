@@ -175,13 +175,29 @@ const App = (() => {
 
   /* ---- Инициализация ---- */
   async function init() {
-    registerSW();
+  registerSW();
+  bindEvents();
+  bindInstall();
+  bindConnectivity();
+
+  try {
     await DB.open();
     await Settings.init();
     Search.init();
     Finance.init();
     AI.init();
     Cloud.init();
+    await render('dashboard');
+  } catch (err) {
+    console.error('[App] Ошибка инициализации:', err);
+    if (window.UI?.toast) UI.toast('Ошибка запуска, проверьте данные', 'error');
+  } finally {
+    hideSplash();
+  }
+
+  setTimeout(() => Backup.remind(), 4000);
+  Cloud.start();
+}
     bindEvents();
     bindInstall();
     bindConnectivity();
