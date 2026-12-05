@@ -2,7 +2,7 @@
    PRIME MOTO CRM — UI-хелперы
    ============================================================ */
 const UI = (() => {
-  function money(n) { const v=Number(n); const safe=Number.isFinite(v)?v:0; return safe.toLocaleString('ru-RU',{maximumFractionDigits:0})+' ₽'; }
+  function money(n) { const v=Number(n); const safe=Number.isFinite(v)?v:0; return safe.toLocaleString('ru-RU',{maximumFractionDigits:0})+' сом'; }
   function num(n) { const v=Number(n); return (Number.isFinite(v)?v:0).toLocaleString('ru-RU'); }
   function validDate(ts) { const d=new Date(ts); return Number.isFinite(d.getTime())?d:null; }
   function fmtDate(ts) { const d=validDate(ts); return d?d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}):'Дата неизвестна'; }
