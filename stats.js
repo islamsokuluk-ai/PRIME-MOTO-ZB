@@ -7,10 +7,10 @@ const Stats = (() => {
   /* ---- Агрегаты по массиву продаж ---- */
   function aggregate(sales) {
     return sales.reduce((acc, s) => {
-      acc.revenue += Math.max(0, (Number(s.revenue) || 0) - (Number(s.returnedRevenue) || 0));
-      acc.profit += (Number(s.profit) || 0) - (Number(s.returnedProfit) || 0);
-      acc.count += Math.max(0, (Number(s.qty) || 0) - (Number(s.returnedQty) || 0)) > 0 ? 1 : 0;
-      acc.units += Math.max(0, (Number(s.qty) || 0) - (Number(s.returnedQty) || 0));
+      acc.revenue += s.revenue;
+      acc.profit += s.profit;
+      acc.count += 1;
+      acc.units += s.qty;
       return acc;
     }, { revenue: 0, profit: 0, count: 0, units: 0 });
   }
@@ -37,11 +37,11 @@ const Stats = (() => {
       const m = map[s.productId] = map[s.productId] || {
         id: s.productId, name: s.productName, units: 0, revenue: 0, profit: 0
       };
-      m.units += Math.max(0, (Number(s.qty) || 0) - (Number(s.returnedQty) || 0));
-      m.revenue += Math.max(0, (Number(s.revenue) || 0) - (Number(s.returnedRevenue) || 0));
-      m.profit += (Number(s.profit) || 0) - (Number(s.returnedProfit) || 0);
+      m.units += s.qty;
+      m.revenue += s.revenue;
+      m.profit += s.profit;
     });
-    return Object.values(map).filter((item) => item.units > 0).sort((a, b) => b.units - a.units).slice(0, limit);
+    return Object.values(map).sort((a, b) => b.units - a.units).slice(0, limit);
   }
 
   /* =========================================================
@@ -54,7 +54,6 @@ const Stats = (() => {
 
     const today = Sales.inRange(sales, 'today');
     const agg = aggregate(today);
-    const todayFinance = await Finance.summary('today');
     const low = lowStock(products);
 
     // Дата
@@ -64,9 +63,9 @@ const Stats = (() => {
     // Метрики
     const metrics = [
       { icon: '💰', label: 'Выручка сегодня', value: UI.money(agg.revenue), accent: true },
-      ...(Team.can('manageFinance') ? [{ icon: '📈', label: 'Чистая прибыль сегодня', value: UI.money(todayFinance.net), accent: true }] : []),
+      { icon: '📈', label: 'Прибыль сегодня', value: UI.money(agg.profit), accent: true },
       { icon: '📦', label: 'Продано товаров', value: `${UI.num(agg.units)} шт` },
-      ...(Team.can('manageFinance') ? [{ icon: '🏬', label: 'Стоимость склада', value: UI.money(stockValue(products)) }] : []),
+      { icon: '🏬', label: 'Стоимость склада', value: UI.money(stockValue(products)) },
       { icon: '🧾', label: 'Средний чек', value: UI.money(avgCheck(agg)) },
       { icon: '⚠️', label: 'Низкий остаток', value: `${low.length}`, warn: low.length > 0 }
     ];
@@ -79,6 +78,36 @@ const Stats = (() => {
       </div>
     `).join('');
 
+    // Финансы за 30 дней
+    const dash = document.getElementById('dashFin');
+    if (dash) {
+      const exp = await Finance.all();
+      const f = Finance.compute('month', sales, exp, products);
+      dash.innerHTML = `
+        <div class="panel-head"><h3>Финансы · 30 дней</h3>
+          <button class="link-btn" data-goto="finance">Подробнее →</button></div>
+        <div class="fin-row"><span>Выручка</span><strong>${UI.money(f.revenue)}</strong></div>
+        <div class="fin-row"><span>Расходы</span><strong>${UI.money(f.opex)}</strong></div>
+        <div class="fin-row total"><span>Чистая прибыль</span><strong class="${f.net < 0 ? 'neg' : 'accent'}">${UI.money(f.net)}</strong></div>`;
+      dash.querySelector('[data-goto]').addEventListener('click', () => App.navigate('finance'));
+    }
+
+    // Нужно докупить
+    const lowPanel = document.getElementById('lowPanel');
+    if (lowPanel) {
+      lowPanel.classList.toggle('hidden', !low.length);
+      document.getElementById('lowList').innerHTML = low.slice(0, 6).map((p) => `
+        <div class="recent-item">
+          <div class="ri-main">
+            <div class="ri-name">${UI.esc(p.name)}</div>
+            <div class="ri-meta muted">осталось ${UI.num(p.qty)} · минимум ${UI.num(p.minQty)}</div>
+          </div>
+          <button class="btn-ghost small" data-lowrestock="${p.id}">Пополнить</button>
+        </div>`).join('');
+      lowPanel.querySelectorAll('[data-lowrestock]').forEach((b) =>
+        b.addEventListener('click', () => Products.openRestock(b.dataset.lowrestock)));
+    }
+
     // Последние продажи
     const recent = sales.slice(0, 5);
     const recentEl = document.getElementById('recentSales');
@@ -89,7 +118,7 @@ const Stats = (() => {
           <div class="ri-name">${UI.esc(s.productName)}</div>
           <div class="ri-meta muted">${UI.fmtTime(s.date)} · ${UI.num(s.qty)} шт</div>
         </div>
-        <div class="ri-value accent">${UI.money(Math.max(0, s.revenue - (s.returnedRevenue || 0)))}</div>
+        <div class="ri-value accent">${UI.money(s.revenue)}</div>
       </div>
     `).join('') : UI.empty('Продаж ещё не было', '💤');
 
@@ -117,13 +146,11 @@ const Stats = (() => {
     const sales = await Sales.all();
     const scoped = Sales.inRange(sales, range);
     const agg = aggregate(scoped);
-    const finance = await Finance.summary(range);
 
     const grid = document.getElementById('statsGrid');
     const cards = [
       { label: 'Выручка', value: UI.money(agg.revenue), icon: '💰' },
-      { label: 'Чистая прибыль', value: UI.money(finance.net), icon: '📈' },
-      { label: 'Расходы', value: UI.money(finance.expenses), icon: '🧾' },
+      { label: 'Прибыль', value: UI.money(agg.profit), icon: '📈' },
       { label: 'Продаж', value: UI.num(agg.count), icon: '🧾' },
       { label: 'Товаров продано', value: `${UI.num(agg.units)} шт`, icon: '📦' },
       { label: 'Средний чек', value: UI.money(avgCheck(agg)), icon: '🎯' },
@@ -166,7 +193,7 @@ const Stats = (() => {
       const from = d.getTime();
       const to = from + 864e5;
       const rev = sales.filter((s) => s.date >= from && s.date < to)
-        .reduce((a, s) => a + Math.max(0, (Number(s.revenue) || 0) - (Number(s.returnedRevenue) || 0)), 0);
+        .reduce((a, s) => a + s.revenue, 0);
       buckets.push({ label: d.getDate() + '.' + (d.getMonth() + 1), rev });
     }
 

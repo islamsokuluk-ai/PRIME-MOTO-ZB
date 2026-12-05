@@ -34,8 +34,7 @@ const Products = (() => {
   }
 
   /* ---- Сохранение товара ---- */
-  async function save(data, id = null) {
-    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
+  async function save(data, id = null, opts = {}) {
     const now = Date.now();
     if (id) {
       const existing = await byId(id);
@@ -59,17 +58,16 @@ const Products = (() => {
       updatedAt: now
     };
     await DB.add(DB.STORES.products, product);
+    if (!opts.skipPurchase) await Finance.recordPurchase(product, product.qty, product.cost);
     return product;
   }
 
   async function remove(id) {
-    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
     await DB.remove(DB.STORES.products, id);
   }
 
   /* ---- Пополнение остатка (закупка) ---- */
-  async function restock(id, addQty, newCost = null) {
-    if (!Team.can('manageProducts')) throw new Error('Нет доступа к изменению склада.');
+  async function restock(id, addQty, newCost = null, record = true) {
     const p = await byId(id);
     if (!p) return;
     p.qty = (Number(p.qty) || 0) + (Number(addQty) || 0);
@@ -78,6 +76,7 @@ const Products = (() => {
     }
     p.updatedAt = Date.now();
     await DB.put(DB.STORES.products, p);
+    if (record) await Finance.recordPurchase(p, addQty, p.cost);
     return p;
   }
 
@@ -136,6 +135,8 @@ const Products = (() => {
     // Навешиваем обработчики
     listEl.querySelectorAll('[data-edit]').forEach((b) =>
       b.addEventListener('click', () => openForm(b.dataset.edit)));
+    listEl.querySelectorAll('[data-sell]').forEach((b) =>
+      b.addEventListener('click', () => Sales.openSell(b.dataset.sell)));
     listEl.querySelectorAll('[data-restock]').forEach((b) =>
       b.addEventListener('click', () => openRestock(b.dataset.restock)));
     listEl.querySelectorAll('[data-del]').forEach((b) =>
@@ -155,7 +156,7 @@ const Products = (() => {
     const low = isLow(p);
     const profit = profitPerUnit(p);
     const photo = p.photo
-      ? `<img src="${p.photo}" alt="" class="product-photo" />`
+      ? `<img src="${UI.esc(p.photo)}" alt="" class="product-photo" />`
       : `<div class="product-photo placeholder">${UI.esc((p.name[0] || '?').toUpperCase())}</div>`;
 
     return `
@@ -172,15 +173,16 @@ const Products = (() => {
 
         <div class="product-numbers">
           <div><span class="muted">Продажа</span><strong>${UI.money(p.price)}</strong></div>
-          ${Team.can('manageProducts') ? `<div><span class="muted">Прибыль</span><strong class="accent">${UI.money(profit)}</strong></div>` : '<div><span class="muted">Категория</span><strong>—</strong></div>'}
+          <div><span class="muted">Прибыль</span><strong class="accent">${UI.money(profit)}</strong></div>
           <div><span class="muted">Остаток</span><strong class="${low ? 'warn' : ''}">${UI.num(p.qty)} шт</strong></div>
         </div>
 
-        ${Team.can('manageProducts') ? `<div class="product-actions">
+        <div class="product-actions">
+          <button class="btn-primary small" data-sell="${p.id}" ${p.qty > 0 ? '' : 'disabled'}>Продать</button>
           <button class="btn-ghost small" data-restock="${p.id}">Пополнить</button>
           <button class="btn-ghost small" data-edit="${p.id}">Изменить</button>
           <button class="btn-ghost small danger" data-del="${p.id}">Удалить</button>
-        </div>` : ''}
+        </div>
       </article>
     `;
   }
@@ -190,7 +192,6 @@ const Products = (() => {
      ========================================================= */
 
   async function openForm(id = null) {
-    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к изменению склада', 'warn'); return; }
     const p = id ? await byId(id) : null;
     const isEdit = !!p;
 
@@ -199,7 +200,7 @@ const Products = (() => {
     form.innerHTML = `
       <label class="photo-picker">
         <div class="photo-preview" id="photoPreview">
-          ${p?.photo ? `<img src="${p.photo}" />` : '<span>📷 Фото</span>'}
+          ${p?.photo ? `<img src="${UI.esc(p.photo)}" />` : '<span>📷 Фото</span>'}
         </div>
         <input type="file" accept="image/*" id="photoInput" hidden />
       </label>
@@ -215,9 +216,9 @@ const Products = (() => {
       </div>
 
       <div class="row-2">
-        <div class="field"><label>Закупка (сом) *</label>
+        <div class="field"><label>Закупка (₽) *</label>
           <input name="cost" type="number" min="0" step="1" required value="${p?.cost ?? ''}" /></div>
-        <div class="field"><label>Продажа (сом) *</label>
+        <div class="field"><label>Продажа (₽) *</label>
           <input name="price" type="number" min="0" step="1" required value="${p?.price ?? ''}" /></div>
       </div>
 
@@ -319,7 +320,6 @@ const Products = (() => {
 
   /* ---- Пополнение остатка ---- */
   async function openRestock(id) {
-    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к изменению склада', 'warn'); return; }
     const p = await byId(id);
     if (!p) return;
 
@@ -354,7 +354,6 @@ const Products = (() => {
   }
 
   function _confirmDelete(id) {
-    if (!Team.can('manageProducts')) { UI.toast('Нет доступа к удалению товара', 'warn'); return; }
     UI.confirm('Удалить товар? Действие необратимо.', async () => {
       await remove(id);
       UI.toast('Товар удалён', 'success');

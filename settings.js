@@ -33,26 +33,23 @@ const Settings = (() => {
     }
 
     // Экспорт / импорт
-    const ownerOnly = Team.can('manageTeam');
-    const exportBtn = document.getElementById('exportBtn');
-    const importBtn = document.getElementById('importBtn');
-    if (exportBtn) exportBtn.hidden = !ownerOnly;
-    if (importBtn) importBtn.hidden = !ownerOnly;
-    exportBtn?.addEventListener('click', () => Team.can('manageTeam') ? Backup.exportJSON() : UI.toast('Резервная копия доступна владельцу', 'warn'));
+    document.getElementById('exportBtn')?.addEventListener('click', Backup.exportJSON);
     const importFile = document.getElementById('importFile');
-    importBtn?.addEventListener('click', () => Team.can('manageTeam') ? importFile.click() : UI.toast('Импорт доступен владельцу', 'warn'));
+    document.getElementById('importBtn')?.addEventListener('click', () => importFile.click());
     importFile?.addEventListener('change', (e) => {
-      if (Team.can('manageTeam') && e.target.files[0]) Backup.importJSON(e.target.files[0]);
+      if (e.target.files[0]) Backup.importJSON(e.target.files[0]);
       e.target.value = '';
     });
 
+    document.getElementById('exportCsvBtn')?.addEventListener('click', Backup.exportCSV);
+    const ver = document.getElementById('appVersion');
+    if (ver) ver.textContent = APP_VERSION;
+    Backup.showLast();
+
     // Сброс базы
     document.getElementById('resetBtn')?.addEventListener('click', () => {
-      if (!Team.can('manageTeam')) { UI.toast('Сброс доступен только владельцу', 'warn'); return; }
       UI.confirm('Полностью удалить все данные? Это необратимо!', async () => {
         await DB.wipe();
-        await Team.init();
-        Settings.refreshPermissions();
         UI.toast('База очищена', 'success');
         App.refresh();
       }, 'Удалить всё');
@@ -60,20 +57,13 @@ const Settings = (() => {
 
     // Демо-данные
     document.getElementById('seedBtn')?.addEventListener('click', () => {
-      if (!Team.can('manageProducts')) { UI.toast('Нет доступа', 'warn'); return; }
       UI.confirm('Загрузить демонстрационные товары и продажи?', async () => {
         await seed();
+        await seedExpenses();
         UI.toast('Демо-данные загружены', 'success');
         App.refresh();
       }, 'Загрузить');
     });
-  }
-
-  function refreshPermissions() {
-    const owner = Team.can('manageTeam');
-    const manager = Team.can('manageProducts');
-    ['exportBtn', 'importBtn', 'resetBtn'].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = !owner; });
-    const seedBtn = document.getElementById('seedBtn'); if (seedBtn) seedBtn.hidden = !manager;
   }
 
   /* =========================================================
@@ -96,7 +86,7 @@ const Settings = (() => {
 
     const created = [];
     for (const p of demoProducts) {
-      created.push(await Products.save(p));
+      created.push(await Products.save(p, null, { skipPurchase: true }));
     }
 
     // Демо-продажи за последние 14 дней
@@ -122,5 +112,13 @@ const Settings = (() => {
     }
   }
 
-  return { getTheme, setTheme, applyTheme, init, seed, refreshPermissions };
+  async function seedExpenses() {
+    const now = Date.now();
+    const demo = [['Аренда', 45000, 25], ['Зарплата', 60000, 20], ['Реклама', 8000, 12], ['Доставка', 3500, 6], ['Коммунальные', 6200, 3]];
+    for (const [category, amount, daysAgo] of demo) {
+      await Finance.add({ category, amount, note: 'демо', date: now - daysAgo * 864e5 });
+    }
+  }
+
+  return { getTheme, setTheme, applyTheme, init, seed };
 })();

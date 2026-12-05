@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080b0a" />
-  <meta name="description" content="PRIME MOTO CRM 2.0 — управление товарами, продажами, расходами и складом магазина мотозапчастей" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="description" content="PRIME MOTO — CRM система для магазина мотозапчастей" />
 
   <!-- PWA / iOS -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="PRIME MOTO" />
   <link rel="apple-touch-icon" href="icon-192.png" />
 
-  <title>PRIME MOTO CRM 2.0</title>
+  <title>PRIME MOTO CRM</title>
 
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="favicon.png" type="image/png" />
@@ -63,6 +63,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button class="icon-btn" id="aiBtn" title="ИИ-помощник">✨</button>
         <button class="icon-btn" id="quickSellBtn" title="Быстрая продажа">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -80,6 +81,13 @@
         </div>
 
         <div class="metrics-grid" id="metricsGrid"><!-- injected --></div>
+
+        <div class="panel glass" id="dashFin"></div>
+
+        <div class="panel glass hidden" id="lowPanel">
+          <div class="panel-head"><h3>⚠️ Нужно докупить</h3></div>
+          <div id="lowList" class="recent-list"></div>
+        </div>
 
         <div class="panel glass">
           <div class="panel-head">
@@ -167,57 +175,84 @@
 
       <!-- ---------- FINANCE ---------- -->
       <section class="view" id="view-finance" data-view="finance">
-        <div class="section-head"><div><h2>Финансы</h2><span class="muted">Доходы, расходы и возвраты</span></div><button class="btn-primary small" id="addExpenseBtn">+ Расход</button></div>
-        <div class="segmented glass" id="financeRange">
-          <button class="seg" data-range="today">Сегодня</button><button class="seg" data-range="week">7 дней</button><button class="seg active" data-range="month">Месяц</button><button class="seg" data-range="all">Всё</button>
+        <div class="section-head">
+          <h2>Финансы</h2>
+          <button class="btn-primary small" id="addExpenseBtn">+ Расход</button>
         </div>
-        <div class="stats-grid finance-stats" id="financeStats"></div>
-        <p class="muted finance-note">Валовая прибыль рассчитывается с учётом закупочной себестоимости проданных товаров. Чистая прибыль = валовая прибыль − внесённые операционные расходы.</p>
-        <div class="panel glass"><div class="panel-head"><h3>Расходы</h3><span class="muted">Последние 30</span></div><div id="expensesList" class="finance-list"></div></div>
-        <div class="panel glass"><div class="panel-head"><h3>Оформить возврат</h3><span class="muted">По истории продаж</span></div><div id="returnCandidates" class="finance-list"></div></div>
-        <div class="panel glass"><div class="panel-head"><h3>История возвратов</h3></div><div id="returnsList" class="finance-list"></div></div>
+        <div class="segmented glass" id="finRange">
+          <button class="seg" data-range="today">Сегодня</button>
+          <button class="seg" data-range="week">Неделя</button>
+          <button class="seg active" data-range="month">Месяц</button>
+          <button class="seg" data-range="all">Всё</button>
+        </div>
+        <div class="stats-grid" id="finKpi"></div>
+        <div class="panel glass"><div class="panel-head"><h3>Прибыли и убытки</h3></div><div id="finPnl"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Движение денег</h3></div><div id="finCash"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Расходы по категориям</h3></div><div id="finExpCats" class="top-list"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Прибыль по категориям товаров</h3></div><div id="finCats" class="top-list"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Деньги на складе</h3></div><div id="finStock"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>По месяцам</h3></div><div id="finMonths"></div></div>
+        <div class="panel glass"><div class="panel-head"><h3>Расходы и закупки</h3></div><div id="finExpenses" class="history-list"></div></div>
       </section>
 
-      <!-- ---------- TEAM ---------- -->
-      <section class="view" id="view-team" data-view="team">
-        <div class="section-head"><div><h2>Команда</h2><span class="muted">Сотрудники и уровни доступа</span></div><button class="btn-primary small" id="addEmployeeBtn">+ Сотрудник</button></div>
-        <div class="panel glass"><div class="panel-head"><h3>Профили сотрудников</h3></div><p class="muted team-notice" id="teamNotice"></p><div id="teamList" class="team-list"></div></div>
-        <div class="panel glass"><div class="panel-head"><h3>Права доступа</h3></div><div class="permission-list">
-          <div><strong>Владелец</strong><span>Полный доступ, включая управление командой</span></div>
-          <div><strong>Администратор</strong><span>Товары, финансы и аналитика</span></div>
-          <div><strong>Продавец</strong><span>Продажи, просмотр каталога и истории</span></div>
-        </div></div>
-        <div class="notice-card">Профили и роли в этой версии работают локально в браузере. Это удобное разграничение интерфейса, но не защищённая авторизация для нескольких устройств.</div>
-      </section>
-
-      <!-- ---------- ASSISTANT ---------- -->
-      <section class="view" id="view-assistant" data-view="assistant">
-        <div class="section-head"><div><h2>AI-помощник</h2><span class="muted">Ответы по данным PRIME MOTO</span></div></div>
-        <div class="assistant-hero glass"><div class="assistant-orb">✦</div><div><strong>Помощник магазина</strong><p>Спросите о прибыли, продажах или остатках на складе.</p></div></div>
-        <div class="panel glass"><div class="panel-head"><h3>Быстрые вопросы</h3></div><div class="prompt-chips">
-          <button class="chip-button" data-assistant-prompt="Какие товары заканчиваются?">Что заканчивается?</button>
-          <button class="chip-button" data-assistant-prompt="Какая чистая прибыль за месяц?">Прибыль за месяц</button>
-          <button class="chip-button" data-assistant-prompt="Что продаётся лучше всего?">Топ товаров</button>
-          <button class="chip-button" data-assistant-prompt="Какие расходы за месяц?">Расходы</button>
-        </div><div class="assistant-input-row"><textarea id="assistantQuestion" rows="2" placeholder="Напишите вопрос..."></textarea><button class="btn-primary" id="assistantAsk">Спросить</button></div></div>
-        <div class="panel glass"><div class="panel-head"><h3>Ответ</h3><span class="badge">Локальный режим</span></div><div class="assistant-answer" id="assistantAnswer">Здесь появятся подсказки на основе данных твоего магазина.</div></div>
-        <div class="notice-card">Сейчас помощник анализирует данные прямо в браузере и не отправляет их наружу. Это локальный помощник с готовыми сценариями, а не подключённая облачная языковая модель.</div>
+      <!-- ---------- AI ---------- -->
+      <section class="view" id="view-ai" data-view="ai">
+        <div class="section-head">
+          <h2>ИИ-помощник</h2>
+          <button class="btn-ghost small" id="aiClear">Очистить</button>
+        </div>
+        <details class="panel glass" id="aiSetupBox">
+          <summary>⚙ Подключение ИИ</summary>
+          <div class="ai-setup">
+            <p class="muted">Ключ API Anthropic хранится только на этом устройстве. В ИИ отправляется сводка по товарам, продажам и расходам.</p>
+            <div class="field"><label>Ключ API</label>
+              <input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-..." /></div>
+            <div class="field"><label>Модель (необязательно)</label>
+              <input id="aiModel" placeholder="claude-sonnet-5-5" /></div>
+            <div class="field"><label>Свой адрес API / прокси (необязательно)</label>
+              <input id="aiUrl" placeholder="https://api.anthropic.com/v1/messages" /></div>
+            <div class="setting-actions">
+              <button class="btn-primary" id="aiSave" type="button">Сохранить</button>
+              <button class="btn-ghost" id="aiForget" type="button">Удалить ключ</button>
+            </div>
+          </div>
+        </details>
+        <div class="ai-chips" id="aiChips"></div>
+        <div id="aiChat" class="ai-chat"></div>
+        <div class="ai-input glass">
+          <textarea id="aiText" rows="1" placeholder="Спросите ИИ…"></textarea>
+          <button class="btn-primary small" id="aiSend">➤</button>
+        </div>
       </section>
 
       <!-- ---------- SETTINGS ---------- -->
       <section class="view" id="view-settings" data-view="settings">
         <div class="section-head">
-          <h2>Настройки</h2>
+          <h2>Ещё</h2>
         </div>
 
-        <div class="panel glass">
-          <div class="panel-head"><h3>Рабочие разделы</h3><span class="muted">CRM 2.0</span></div>
-          <div class="shortcut-grid">
-            <button class="shortcut-card" data-goto="history"><span>🧾</span><strong>История продаж</strong><small>Чеки и возвраты</small></button>
-            <button class="shortcut-card" data-goto="finance"><span>💰</span><strong>Финансы</strong><small>Расходы и прибыль</small></button>
-            <button class="shortcut-card" data-goto="stats"><span>📊</span><strong>Аналитика</strong><small>Показатели магазина</small></button>
-            <button class="shortcut-card" data-goto="team"><span>👥</span><strong>Команда</strong><small>Сотрудники и роли</small></button>
-            <button class="shortcut-card" data-goto="assistant"><span>✨</span><strong>AI-помощник</strong><small>Подсказки по данным</small></button>
+        <div class="panel glass menu-list">
+          <button class="menu-item" data-goto="finance"><span>💼</span><div><strong>Финансы</strong><em>прибыль, расходы, закупки, денежный поток</em></div></button>
+          <button class="menu-item" data-goto="stats"><span>📊</span><div><strong>Статистика продаж</strong><em>график, топ товаров</em></div></button>
+          <button class="menu-item" data-goto="ai"><span>✨</span><div><strong>ИИ-помощник</strong><em>разбор бизнеса и советы</em></div></button>
+        </div>
+
+        <div class="panel glass" id="cloudPanel">
+          <div class="panel-head"><h3>☁ Облако</h3><span class="cloud-badge" id="cloudBadge"></span></div>
+          <p class="muted" id="cloudStatus" style="font-size:13px;margin-bottom:12px"></p>
+          <div id="cloudLogin" class="cloud-form">
+            <div class="field cloud-cfg"><label>Адрес проекта Supabase</label><input id="cloudUrl" placeholder="https://xxxx.supabase.co" autocomplete="off" /></div>
+            <div class="field cloud-cfg"><label>Публичный ключ (anon public)</label><input id="cloudAnon" placeholder="eyJ..." autocomplete="off" /></div>
+            <div class="field"><label>Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="you@mail.com" /></div>
+            <div class="field"><label>Пароль</label><input id="cloudPass" type="password" autocomplete="current-password" /></div>
+            <button class="btn-primary" id="cloudLoginBtn" type="button">Войти в облако</button>
+          </div>
+          <div id="cloudOn" class="hidden">
+            <div class="setting-actions">
+              <button class="btn-primary" id="cloudSyncBtn" type="button">⟳ Синхронизировать</button>
+              <button class="btn-ghost" id="cloudLogoutBtn" type="button">Выйти</button>
+            </div>
+            <button class="link-btn" id="cloudResetBtn" type="button" style="margin-top:10px">Заново сверить с облаком</button>
           </div>
         </div>
 
@@ -231,8 +266,10 @@
 
         <div class="panel glass">
           <div class="panel-head"><h3>Резервная копия</h3></div>
+          <p class="muted" id="lastBackup" style="font-size:12px;margin-bottom:10px"></p>
           <div class="setting-actions">
             <button class="btn-secondary" id="exportBtn">⬇ Экспорт JSON</button>
+            <button class="btn-secondary" id="exportCsvBtn">⬇ Продажи CSV</button>
             <button class="btn-secondary" id="importBtn">⬆ Импорт JSON</button>
             <input type="file" id="importFile" accept="application/json" hidden />
           </div>
@@ -245,13 +282,8 @@
         </div>
 
         <div class="panel glass">
-          <div class="panel-head"><h3>Хранение данных</h3><span class="badge">Локально</span></div>
-          <p class="muted" style="font-size:12px;line-height:1.55">Сейчас товары, продажи, расходы и сотрудники сохраняются в браузере на этом устройстве. Облачная синхронизация ещё не подключена. Перед переносом на другое устройство экспортируйте резервную копию.</p>
-        </div>
-
-        <div class="panel glass">
           <div class="setting-row">
-            <div><strong>Версия приложения</strong><span class="muted" id="appVersion">2.0.0</span></div>
+            <div><strong>Версия приложения</strong><span class="muted" id="appVersion"></span></div>
             <span class="badge" id="offlineBadge">офлайн-режим</span>
           </div>
         </div>
@@ -289,19 +321,19 @@
   <div id="toastRoot" class="toast-root"></div>
 
   <!-- ================= SCRIPTS ================= -->
+  <script src="version.js"></script>
   <script src="db.js"></script>
   <script src="ui.js"></script>
   <script src="products.js"></script>
   <script src="sales.js"></script>
-  <script src="stats.js"></script>
+  <script src="cloud-config.js"></script>
   <script src="finance.js"></script>
-  <script src="team.js"></script>
-  <script src="assistant.js"></script>
+  <script src="cloud.js"></script>
+  <script src="ai.js"></script>
+  <script src="stats.js"></script>
   <script src="search.js"></script>
   <script src="backup.js"></script>
   <script src="settings.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="cloud.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

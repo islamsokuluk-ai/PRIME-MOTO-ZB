@@ -6,17 +6,17 @@ const Backup = (() => {
 
   /* ---- Экспорт всей базы в JSON-файл ---- */
   async function exportJSON() {
-    if (!Team.can('manageTeam')) { UI.toast('Резервная копия доступна владельцу', 'warn'); return; }
-    const [products, sales, settings, expenses, returns, employees] = await Promise.all([
-      DB.getAll(DB.STORES.products), DB.getAll(DB.STORES.sales), DB.getAll(DB.STORES.settings),
-      DB.getAll(DB.STORES.expenses), DB.getAll(DB.STORES.returns), DB.getAll(DB.STORES.employees)
+    const [products, sales, settings] = await Promise.all([
+      DB.getAll(DB.STORES.products),
+      DB.getAll(DB.STORES.sales),
+      DB.getAll(DB.STORES.settings)
     ]);
 
     const payload = {
       app: 'PRIME_MOTO_CRM',
-      version: '2.0.0',
+      version: APP_VERSION,
       exportedAt: new Date().toISOString(),
-      products, sales, settings, expenses, returns, employees
+      products, sales, settings
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -30,12 +30,13 @@ const Backup = (() => {
     a.remove();
     URL.revokeObjectURL(url);
 
+    await DB.put(DB.STORES.settings, { key: 'lastBackup', value: Date.now() });
+    showLast();
     UI.toast('Резервная копия сохранена', 'success');
   }
 
   /* ---- Импорт из JSON ---- */
   async function importJSON(file) {
-    if (!Team.can('manageTeam')) { UI.toast('Импорт доступен владельцу', 'warn'); return; }
     try {
       const text = await file.text();
       const data = JSON.parse(text);
@@ -46,17 +47,12 @@ const Backup = (() => {
       }
 
       UI.confirm(
-        `Импортировать ${data.products.length} товаров, ${(data.sales || []).length} продаж и дополнительные данные CRM? Текущие данные будут заменены.`,
+        `Импортировать ${data.products.length} товаров и ${(data.sales || []).length} продаж? Текущие данные будут заменены.`,
         async () => {
           await DB.wipe();
           for (const p of data.products) await DB.put(DB.STORES.products, p);
           for (const s of (data.sales || [])) await DB.put(DB.STORES.sales, s);
           for (const st of (data.settings || [])) await DB.put(DB.STORES.settings, st);
-          for (const x of (data.expenses || [])) await DB.put(DB.STORES.expenses, x);
-          for (const x of (data.returns || [])) await DB.put(DB.STORES.returns, x);
-          for (const x of (data.employees || [])) await DB.put(DB.STORES.employees, x);
-          await Team.init();
-          Settings.refreshPermissions();
           UI.toast('Данные восстановлены', 'success');
           App.refresh();
         },
@@ -68,5 +64,41 @@ const Backup = (() => {
     }
   }
 
-  return { exportJSON, importJSON };
+  /* ---- Экспорт продаж в CSV (открывается в Excel) ---- */
+  async function exportCSV() {
+    const sales = (await DB.getAll(DB.STORES.sales)).sort((a, b) => a.date - b.date);
+    if (!sales.length) { UI.toast('Нет продаж для экспорта', 'error'); return; }
+    const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const head = ['Дата', 'Время', 'Товар', 'Артикул', 'Кол-во', 'Цена', 'Скидка', 'Выручка', 'Прибыль'];
+    const rows = sales.map((s) => [
+      UI.fmtDate(s.date), UI.fmtTime(s.date), s.productName, s.sku || '',
+      s.qty, s.price, s.discountAmount || 0, s.revenue, s.profit
+    ].map(q).join(';'));
+    const csv = '\uFEFF' + [head.map(q).join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prime-moto-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    UI.toast('CSV сохранён', 'success');
+  }
+
+  /* ---- Дата последней копии + напоминание ---- */
+  async function showLast() {
+    const el = document.getElementById('lastBackup');
+    const rec = await DB.get(DB.STORES.settings, 'lastBackup');
+    if (!el) return;
+    el.textContent = rec ? `Последняя копия: ${UI.fmtDate(rec.value)}` : 'Копия ещё не делалась — сохраните её, чтобы не потерять данные';
+  }
+
+  async function remind() {
+    const [rec, sales] = await Promise.all([DB.get(DB.STORES.settings, 'lastBackup'), DB.count(DB.STORES.sales)]);
+    if (!sales) return;
+    const old = !rec || Date.now() - rec.value > 7 * 864e5;
+    if (old) UI.toast('💾 Сделайте резервную копию (Ещё → Экспорт)', 'warn', 4500);
+  }
+
+  return { exportJSON, exportCSV, importJSON, showLast, remind };
 })();

@@ -3,27 +3,28 @@
    Кэширует оболочку приложения для полной офлайн-работы.
    ============================================================ */
 
-const VERSION = 'prime-moto-v2.0.2';   // было v1.0.0
+const VERSION = 'prime-moto-v1.4.1';   // менять вместе с version.js
 const CACHE_STATIC = `${VERSION}-static`;
 
 // Список файлов оболочки (App Shell)
 const SHELL = [
   './',
   './index.html',
-  './cloud.js',
   './manifest.json',
   './favicon.png',
   './style.css',
   './mobile.css',
   './animations.css',
   './app.js',
+  './version.js',
   './db.js',
+  './finance.js',
+  './ai.js',
+  './cloud.js',
+  './cloud-config.js',
   './products.js',
   './sales.js',
   './stats.js',
-  './finance.js',
-  './team.js',
-  './assistant.js',
   './backup.js',
   './ui.js',
   './search.js',
@@ -69,6 +70,9 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
+  // Облако (Supabase) и любые чужие API — НИКОГДА не кэшируем
+  if (url.origin !== self.location.origin && !/(^|\.)(googleapis|gstatic)\.com$/.test(url.hostname)) return;
 
   // Внешние шрифты — network-first, fallback в кэш
   if (url.origin !== self.location.origin) {

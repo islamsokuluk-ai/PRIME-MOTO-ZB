@@ -1,167 +1,273 @@
 /* ============================================================
-   PRIME MOTO CRM 2.0 — Расходы, возвраты и чистая прибыль
+   PRIME MOTO CRM — Финансы (все деньги)
+   Расходы и закупки хранятся в store "settings" под ключом
+   "expenses" — схема IndexedDB НЕ менялась, откат на старую
+   версию кода безопасен, а экспорт/импорт JSON работает сам.
    ============================================================ */
+
 const Finance = (() => {
-  async function expenses() {
-    const rows = await DB.getAll(DB.STORES.expenses);
-    return rows.sort((a, b) => b.date - a.date);
+
+  const KEY = 'expenses';
+  const CATS = ['Аренда', 'Зарплата', 'Реклама', 'Доставка', 'Коммунальные', 'Налоги', 'Прочее'];
+  let _range = 'month';
+
+  /* ---------- Хранилище ---------- */
+  async function all() {
+    const r = await DB.get(DB.STORES.settings, KEY);
+    return r && Array.isArray(r.value) ? r.value : [];
   }
-  async function returns() {
-    const rows = await DB.getAll(DB.STORES.returns);
-    return rows.sort((a, b) => b.date - a.date);
+  async function saveAll(list) {
+    await DB.put(DB.STORES.settings, { key: KEY, value: list });
   }
-  async function addExpense({ title, category, amount, note }) {
-    if (!Team.can('manageFinance')) throw new Error('Нет доступа к финансовым операциям.');
-    const value = Number(amount);
-    if (!title?.trim() || !Number.isFinite(value) || value <= 0) throw new Error('Укажите название и сумму больше нуля.');
-    const row = {
-      id: DB.uid('exp'), title: title.trim(), category: category || 'Прочее',
-      amount: Math.round(value), note: (note || '').trim(), date: Date.now(),
-      employeeId: Team.current()?.id || null, employeeName: Team.current()?.name || 'Владелец'
+  async function add(e) {
+    const list = await all();
+    const rec = {
+      id: DB.uid('exp'), kind: 'opex', category: 'Прочее', note: '',
+      date: Date.now(), ...e, amount: Math.abs(Number(e.amount) || 0)
     };
-    await DB.add(DB.STORES.expenses, row);
-    return row;
+    list.push(rec);
+    await saveAll(list);
+    return rec;
   }
-  async function removeExpense(id) { if (!Team.can('manageFinance')) throw new Error('Нет доступа к финансовым операциям.'); await DB.remove(DB.STORES.expenses, id); }
-
-  async function returnSale(saleId, qty, reason = '') {
-    if (!Team.can('manageFinance')) throw new Error('Оформлять возвраты может администратор или владелец.');
-    const sale = await DB.get(DB.STORES.sales, saleId);
-    if (!sale) throw new Error('Продажа не найдена.');
-    const sold = Number(sale.qty) || 0;
-    const already = Number(sale.returnedQty) || 0;
-    const remaining = sold - already;
-    qty = Math.floor(Number(qty) || 0);
-    if (qty < 1 || qty > remaining) throw new Error(`Можно вернуть от 1 до ${remaining} шт.`);
-
-    // Распределяем остаток суммы, чтобы несколько частичных возвратов
-    // в итоге не дали переплату из-за округления.
-    const revenueLeft = Math.max(0, (Number(sale.revenue) || 0) - (Number(sale.returnedRevenue) || 0));
-    const profitLeft = (Number(sale.profit) || 0) - (Number(sale.returnedProfit) || 0);
-    const refund = qty === remaining ? revenueLeft : Math.round(revenueLeft * qty / remaining);
-    const profitReversal = qty === remaining ? profitLeft : Math.round(profitLeft * qty / remaining);
-    const record = {
-      id: DB.uid('ret'), saleId, productId: sale.productId,
-      productName: sale.productName, qty, amount: refund,
-      profitReversal, reason: (reason || '').trim(), date: Date.now(),
-      employeeName: Team.current()?.name || 'Владелец'
-    };
-    sale.returnedQty = already + qty;
-    sale.returnedRevenue = (Number(sale.returnedRevenue) || 0) + refund;
-    sale.returnedProfit = (Number(sale.returnedProfit) || 0) + profitReversal;
-    await DB.put(DB.STORES.sales, sale);
-    if (sale.productId) {
-      const product = await Products.byId(sale.productId);
-      if (product) await Products.restock(sale.productId, qty);
-    }
-    await DB.add(DB.STORES.returns, record);
-    return record;
+  async function remove(id) {
+    await saveAll((await all()).filter((e) => e.id !== id));
   }
-
-  async function summary(range = 'month') {
-    const [sales, expenseRows] = await Promise.all([Sales.all(), expenses()]);
-    const scopedSales = Sales.inRange(sales, range);
-    const from = rangeStart(range);
-    const scopedExpenses = from === null ? expenseRows : expenseRows.filter((x) => x.date >= from);
-    const revenue = scopedSales.reduce((a, s) => a + Math.max(0, (Number(s.revenue) || 0) - (Number(s.returnedRevenue) || 0)), 0);
-    const profit = scopedSales.reduce((a, s) => a + (Number(s.profit) || 0) - (Number(s.returnedProfit) || 0), 0);
-    const expenseTotal = scopedExpenses.reduce((a, x) => a + (Number(x.amount) || 0), 0);
-    return { revenue, profit, expenses: expenseTotal, net: profit - expenseTotal, sales: scopedSales.length };
-  }
-  function rangeStart(range) {
-    const now = new Date();
-    if (range === 'all') return null;
-    if (range === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    if (range === 'week') return Date.now() - 7 * 864e5;
-    if (range === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-    return null;
-  }
-
-  function bind() {
-    document.getElementById('addExpenseBtn')?.addEventListener('click', openExpenseForm);
-    document.getElementById('financeRange')?.querySelectorAll('[data-range]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#financeRange [data-range]').forEach((x) => x.classList.remove('active'));
-        btn.classList.add('active'); render(btn.dataset.range);
-      });
+  /* Закупка товара = деньги ушли на склад (не расход в P&L) */
+  async function recordPurchase(product, qty, unitCost) {
+    const amount = (Number(qty) || 0) * (Number(unitCost) || 0);
+    if (amount <= 0) return;
+    await add({
+      kind: 'purchase', category: 'Закупка товара', amount,
+      note: `${product.name} × ${qty}`, productId: product.id
     });
   }
 
-  async function openExpenseForm() {
-    if (!Team.can('manageFinance')) { UI.toast('Нет доступа к расходам', 'warn'); return; }
+  /* ---------- Расчёты ---------- */
+  function fromTs(range) {
+    const now = new Date();
+    if (range === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (range === 'week') return now.getTime() - 7 * 864e5;
+    if (range === 'month') return now.getTime() - 30 * 864e5;
+    return 0;
+  }
+
+  function compute(range, sales, expenses, products) {
+    const from = fromTs(range);
+    const S = sales.filter((s) => s.date >= from);
+    const E = expenses.filter((e) => e.date >= from);
+    const catOf = {};
+    products.forEach((p) => { catOf[p.id] = p.category || 'Прочее'; });
+
+    let revenue = 0, cogs = 0, discounts = 0, units = 0;
+    const byCat = {};
+    S.forEach((s) => {
+      const c = (Number(s.cost) || 0) * s.qty;
+      revenue += s.revenue; cogs += c; units += s.qty;
+      discounts += s.discountAmount || 0;
+      const k = catOf[s.productId] || 'Прочее';
+      const m = byCat[k] = byCat[k] || { revenue: 0, profit: 0, units: 0 };
+      m.revenue += s.revenue; m.profit += s.profit; m.units += s.qty;
+    });
+
+    const opexList = E.filter((e) => e.kind !== 'purchase');
+    const purchList = E.filter((e) => e.kind === 'purchase');
+    const opexByCat = {};
+    opexList.forEach((e) => { opexByCat[e.category] = (opexByCat[e.category] || 0) + e.amount; });
+    const opex = opexList.reduce((a, e) => a + e.amount, 0);
+    const purchases = purchList.reduce((a, e) => a + e.amount, 0);
+
+    const gross = revenue - cogs;
+    const net = gross - opex;
+    return {
+      range, count: S.length, units, revenue, cogs, gross, discounts,
+      opex, opexByCat, net, purchases,
+      cash: revenue - purchases - opex,
+      marginPct: revenue ? Math.round((gross / revenue) * 100) : 0,
+      netPct: revenue ? Math.round((net / revenue) * 100) : 0,
+      avgCheck: S.length ? revenue / S.length : 0,
+      byCat, expenseList: E.sort((a, b) => b.date - a.date)
+    };
+  }
+
+  function stockInfo(products) {
+    let cost = 0, retail = 0, items = 0;
+    products.forEach((p) => {
+      const q = Number(p.qty) || 0;
+      cost += (Number(p.cost) || 0) * q;
+      retail += (Number(p.price) || 0) * q;
+      items += q;
+    });
+    return { cost, retail, potential: retail - cost, items };
+  }
+
+  function monthly(sales, expenses, n = 6) {
+    const now = new Date();
+    const rows = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const a = d.getTime();
+      const b = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+      const S = sales.filter((s) => s.date >= a && s.date < b);
+      const E = expenses.filter((e) => e.date >= a && e.date < b);
+      const revenue = S.reduce((x, s) => x + s.revenue, 0);
+      const gross = S.reduce((x, s) => x + s.profit, 0);
+      const opex = E.filter((e) => e.kind !== 'purchase').reduce((x, e) => x + e.amount, 0);
+      const purchases = E.filter((e) => e.kind === 'purchase').reduce((x, e) => x + e.amount, 0);
+      rows.push({
+        label: d.toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' }),
+        revenue, gross, opex, net: gross - opex, purchases
+      });
+    }
+    return rows;
+  }
+
+  /* ---------- Рендер ---------- */
+  const row = (label, value, cls = '', sub = '') =>
+    `<div class="fin-row ${cls}"><span>${label}${sub ? `<span class="sub">${sub}</span>` : ''}</span><strong class="${Number(value) < 0 ? 'neg' : ''}">${UI.money(value)}</strong></div>`;
+
+  async function render(range = _range) {
+    _range = range;
+    document.querySelectorAll('#finRange .seg').forEach((s) =>
+      s.classList.toggle('active', s.dataset.range === range));
+
+    const [products, sales, expenses] = await Promise.all([Products.all(), Sales.all(), all()]);
+    const f = compute(range, sales, expenses, products);
+    const st = stockInfo(products);
+
+    // KPI
+    document.getElementById('finKpi').innerHTML = [
+      { icon: '💰', label: 'Выручка', value: UI.money(f.revenue) },
+      { icon: '📈', label: 'Валовая прибыль', value: UI.money(f.gross) },
+      { icon: '🧮', label: 'Чистая прибыль', value: UI.money(f.net), cls: f.net < 0 ? 'neg' : 'accent' },
+      { icon: '💸', label: 'Расходы', value: UI.money(f.opex) },
+      { icon: '🎯', label: 'Маржа', value: f.marginPct + '%' },
+      { icon: '🏦', label: 'Денежный поток', value: UI.money(f.cash), cls: f.cash < 0 ? 'neg' : '' }
+    ].map((c) => `
+      <div class="stat-card glass">
+        <div class="stat-icon">${c.icon}</div>
+        <div class="stat-value ${c.cls || ''}">${c.value}</div>
+        <div class="stat-label muted">${c.label}</div>
+      </div>`).join('');
+
+    // P&L
+    document.getElementById('finPnl').innerHTML =
+      row('Выручка', f.revenue, '', `${UI.num(f.count)} продаж · ${UI.num(f.units)} шт · ср. чек ${UI.money(f.avgCheck)}`) +
+      (f.discounts ? row('в т.ч. отдано скидками', -f.discounts, 'soft') : '') +
+      row('Себестоимость проданного', -f.cogs) +
+      row('Валовая прибыль', f.gross, 'total', `маржа ${f.marginPct}%`) +
+      row('Операционные расходы', -f.opex) +
+      row('Чистая прибыль', f.net, 'total', `рентабельность ${f.netPct}%`);
+
+    // Cash flow
+    document.getElementById('finCash').innerHTML =
+      row('Поступления от продаж', f.revenue) +
+      row('Закупка товара', -f.purchases, '', 'пополнения склада') +
+      row('Операционные расходы', -f.opex) +
+      row('Итого движение денег', f.cash, 'total');
+
+    // Расходы по категориям
+    const ec = Object.entries(f.opexByCat).sort((a, b) => b[1] - a[1]);
+    const ecMax = ec.length ? ec[0][1] : 1;
+    document.getElementById('finExpCats').innerHTML = ec.length ? ec.map(([k, v]) => `
+      <div class="top-item">
+        <div class="top-main">
+          <div class="top-name">${UI.esc(k)}</div>
+          <div class="top-bar"><span style="width:${(v / ecMax) * 100}%"></span></div>
+        </div>
+        <div class="top-units">${UI.money(v)}${f.opex ? ` · ${Math.round(v / f.opex * 100)}%` : ''}</div>
+      </div>`).join('') : UI.empty('Расходов за период нет', '💸');
+
+    // Прибыль по категориям товаров
+    const cc = Object.entries(f.byCat).sort((a, b) => b[1].profit - a[1].profit);
+    const ccMax = cc.length ? Math.max(cc[0][1].profit, 1) : 1;
+    document.getElementById('finCats').innerHTML = cc.length ? cc.map(([k, v]) => `
+      <div class="top-item">
+        <div class="top-main">
+          <div class="top-name">${UI.esc(k)}</div>
+          <div class="top-bar"><span style="width:${Math.max(3, (v.profit / ccMax) * 100)}%"></span></div>
+        </div>
+        <div class="top-units">${UI.money(v.profit)} <span class="muted">из ${UI.money(v.revenue)}</span></div>
+      </div>`).join('') : UI.empty('Нет продаж за период', '📊');
+
+    // Склад
+    document.getElementById('finStock').innerHTML =
+      row('Товара на складе', st.cost, '', `${UI.num(st.items)} шт по закупочной цене`) +
+      row('Если продать по текущим ценам', st.retail) +
+      row('Потенциальная прибыль склада', st.potential, 'total');
+
+    // По месяцам
+    const mo = monthly(sales, expenses);
+    document.getElementById('finMonths').innerHTML = `
+      <div class="fin-table-wrap"><table class="fin-table">
+        <thead><tr><th>Месяц</th><th>Выручка</th><th>Валовая</th><th>Расходы</th><th>Чистая</th><th>Закупки</th></tr></thead>
+        <tbody>${mo.map((m) => `<tr>
+          <td>${UI.esc(m.label)}</td><td>${UI.money(m.revenue)}</td><td>${UI.money(m.gross)}</td>
+          <td>${UI.money(m.opex)}</td><td class="${m.net < 0 ? 'neg' : 'accent'}">${UI.money(m.net)}</td>
+          <td>${UI.money(m.purchases)}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+
+    // Журнал расходов и закупок
+    const list = f.expenseList.slice(0, 40);
+    const el = document.getElementById('finExpenses');
+    el.innerHTML = list.length ? list.map((e) => `
+      <div class="history-item glass">
+        <div class="hi-main">
+          <div class="hi-name">${UI.esc(e.category)}${e.kind === 'purchase' ? ' <span class="chip">закупка</span>' : ''}</div>
+          <div class="hi-meta">${UI.fmtDate(e.date)}${e.note ? ' · ' + UI.esc(e.note) : ''}</div>
+        </div>
+        <div class="hi-side"><div class="hi-rev">−${UI.money(e.amount)}</div></div>
+        <button class="hi-del" data-delexp="${e.id}" title="Удалить">✕</button>
+      </div>`).join('') : UI.empty('Записей нет', '🧾');
+    el.querySelectorAll('[data-delexp]').forEach((b) =>
+      b.addEventListener('click', () => UI.confirm('Удалить запись?', async () => {
+        await remove(b.dataset.delexp);
+        UI.toast('Запись удалена', 'success');
+        render();
+      }, 'Удалить')));
+  }
+
+  /* ---------- Форма расхода ---------- */
+  function openExpenseForm() {
+    const today = new Date().toISOString().slice(0, 10);
     const form = document.createElement('form');
-    form.className = 'stack-form';
+    form.className = 'product-form';
     form.innerHTML = `
-      <div class="field"><label>Название расхода *</label><input name="title" required maxlength="80" placeholder="Например, аренда помещения"></div>
-      <div class="field"><label>Категория</label><select name="category"><option>Аренда</option><option>Зарплата</option><option>Доставка</option><option>Реклама</option><option>Коммунальные услуги</option><option>Ремонт</option><option>Прочее</option></select></div>
-      <div class="field"><label>Сумма (сом) *</label><input name="amount" type="number" min="1" step="1" required placeholder="0"></div>
-      <div class="field"><label>Комментарий</label><textarea name="note" rows="2" maxlength="250" placeholder="Необязательно"></textarea></div>`;
-    UI.modal({ title: 'Добавить расход', body: form, actions: [
-      { label: 'Отмена', class: 'btn-ghost', onClick: (close) => close() },
-      { label: 'Сохранить расход', class: 'btn-primary', onClick: async (close) => {
-        if (!form.reportValidity()) return;
-        try { await addExpense({ title: form.elements.namedItem('title').value, category: form.elements.namedItem('category').value, amount: form.elements.namedItem('amount').value, note: form.elements.namedItem('note').value }); close(); UI.toast('Расход сохранён', 'success'); render(); App.refresh(); }
-        catch (e) { UI.toast(e.message, 'error'); }
-      } }
-    ] });
+      <div class="field"><label>Сумма (₽) *</label>
+        <input name="amount" type="number" min="1" step="1" required placeholder="15000" /></div>
+      <div class="row-2">
+        <div class="field"><label>Категория</label>
+          <select name="category" class="select">${CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
+        <div class="field"><label>Дата</label>
+          <input name="date" type="date" value="${today}" /></div>
+      </div>
+      <div class="field"><label>Комментарий</label>
+        <input name="note" placeholder="Аренда за декабрь" /></div>`;
+    UI.modal({
+      title: 'Новый расход',
+      body: form,
+      actions: [
+        { label: 'Отмена', class: 'btn-ghost', onClick: (c) => c() },
+        {
+          label: 'Добавить', class: 'btn-primary',
+          onClick: async (close) => {
+            const amount = Number(form.amount.value);
+            if (!amount || amount <= 0) { UI.toast('Укажите сумму', 'error'); return; }
+            const date = form.date.value ? new Date(form.date.value + 'T12:00:00').getTime() : Date.now();
+            await add({ amount, category: form.category.value, note: form.note.value.trim(), date });
+            UI.toast('Расход добавлен', 'success');
+            close();
+            render();
+          }
+        }
+      ]
+    });
   }
 
-  function openReturnForm(saleId) {
-    if (!Team.can('manageFinance')) { UI.toast('Оформлять возврат может администратор', 'warn'); return; }
-    (async () => {
-      const sale = await DB.get(DB.STORES.sales, saleId);
-      if (!sale) return;
-      const remaining = Math.max(0, (Number(sale.qty) || 0) - (Number(sale.returnedQty) || 0));
-      if (!remaining) { UI.toast('Эта продажа уже возвращена полностью', 'info'); return; }
-      const form = document.createElement('form'); form.className = 'stack-form';
-      form.innerHTML = `
-        <p class="modal-text"><strong>${UI.esc(sale.productName)}</strong><br><span class="muted">Продано: ${UI.num(sale.qty)} шт · Осталось вернуть: ${remaining} шт</span></p>
-        <div class="field"><label>Количество к возврату</label><input name="qty" type="number" min="1" max="${remaining}" step="1" value="1" required></div>
-        <div class="field"><label>Причина</label><select name="reason"><option>Не подошёл товар</option><option>Брак</option><option>Ошибка продажи</option><option>Другое</option></select></div>`;
-      UI.modal({ title: 'Оформить возврат', body: form, actions: [
-        { label: 'Отмена', class: 'btn-ghost', onClick: (close) => close() },
-        { label: 'Подтвердить возврат', class: 'btn-primary', onClick: async (close) => {
-          if (!form.reportValidity()) return;
-          try { const row = await returnSale(saleId, form.elements.namedItem('qty').value, form.elements.namedItem('reason').value); close(); UI.toast(`Возврат ${UI.money(row.amount)} оформлен`, 'success'); render(); App.refresh(); }
-          catch (e) { UI.toast(e.message, 'error'); }
-        } }
-      ] });
-    })();
+  function init() {
+    document.querySelectorAll('#finRange .seg').forEach((seg) =>
+      seg.addEventListener('click', () => render(seg.dataset.range)));
+    document.getElementById('addExpenseBtn')?.addEventListener('click', openExpenseForm);
   }
 
-  async function render(range = 'month') {
-    const statsEl = document.getElementById('financeStats');
-    if (!statsEl) return;
-    const canManage = Team.can('manageFinance');
-    const data = await summary(range);
-    const cards = [
-      ['Выручка', data.revenue, '💳'], ['Валовая прибыль', data.profit, '📈'],
-      ['Расходы', data.expenses, '🧾'], ['Чистая прибыль', data.net, '✨']
-    ];
-    statsEl.innerHTML = cards.map(([label, value, icon], i) => `
-      <div class="stat-card glass ${i === 3 ? 'net-card' : ''}"><div class="stat-icon">${icon}</div>
-      <div class="stat-value">${UI.money(value)}</div><div class="stat-label muted">${label}</div></div>`).join('');
-
-    const [expenseRows, returnRows, sales] = await Promise.all([expenses(), returns(), Sales.all()]);
-    const expenseEl = document.getElementById('expensesList');
-    expenseEl.innerHTML = expenseRows.length ? expenseRows.slice(0, 30).map((x) => `
-      <div class="finance-row"><div class="finance-row-main"><strong>${UI.esc(x.title)}</strong><span class="muted">${UI.esc(x.category)} · ${UI.fmtDate(x.date)} · ${UI.esc(x.employeeName || '')}</span>${x.note ? `<small>${UI.esc(x.note)}</small>` : ''}</div>
-      <div class="finance-row-side"><strong class="warn">−${UI.money(x.amount)}</strong>${canManage ? `<button class="mini-danger" data-expense-del="${x.id}" aria-label="Удалить расход">×</button>` : ''}</div></div>`).join('') : UI.empty('Расходов пока нет', '🧾');
-    expenseEl.querySelectorAll('[data-expense-del]').forEach((b) => b.addEventListener('click', () => UI.confirm('Удалить этот расход?', async () => { await removeExpense(b.dataset.expenseDel); render(range); }, 'Удалить')));
-
-    const returnEl = document.getElementById('returnsList');
-    returnEl.innerHTML = returnRows.length ? returnRows.slice(0, 20).map((x) => `
-      <div class="finance-row"><div class="finance-row-main"><strong>${UI.esc(x.productName)}</strong><span class="muted">${UI.fmtDate(x.date)} · ${UI.num(x.qty)} шт · ${UI.esc(x.reason || 'Без причины')}</span></div><div class="finance-row-side"><strong class="warn">−${UI.money(x.amount)}</strong></div></div>`).join('') : UI.empty('Возвратов пока нет', '↩️');
-
-    const candidates = sales.filter((s) => (Number(s.returnedQty) || 0) < (Number(s.qty) || 0)).slice(0, 15);
-    const candidateEl = document.getElementById('returnCandidates');
-    candidateEl.innerHTML = candidates.length ? candidates.map((s) => {
-      const left = s.qty - (s.returnedQty || 0);
-      return `<div class="finance-row"><div class="finance-row-main"><strong>${UI.esc(s.productName)}</strong><span class="muted">${UI.fmtDate(s.date)} · можно вернуть ${UI.num(left)} шт</span></div><button class="btn-secondary small" data-return="${s.id}" ${canManage ? '' : 'disabled'}>Возврат</button></div>`;
-    }).join('') : UI.empty('Нет продаж, доступных для возврата', '✅');
-    candidateEl.querySelectorAll('[data-return]').forEach((b) => b.addEventListener('click', () => openReturnForm(b.dataset.return)));
-    const addBtn = document.getElementById('addExpenseBtn'); if (addBtn) addBtn.hidden = !canManage;
-  }
-
-  return { expenses, returns, addExpense, removeExpense, returnSale, summary, bind, render };
+  return { all, add, remove, recordPurchase, compute, stockInfo, monthly, render, init, openExpenseForm, CATS };
 })();
