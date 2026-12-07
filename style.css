@@ -713,3 +713,14 @@ body {
 .toolbar .search-box input { min-width: 0; width: 100%; }
 .toolbar .select { flex: 0 0 auto; width: auto; max-width: 42%; }
 button:disabled { opacity: .4; box-shadow: none; }
+
+/* Корзина */
+.cart-row { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.cart-row-name { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; display: flex; flex-direction: column; }
+.cart-row button { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 18px; cursor: pointer; }
+.cart-row .cart-drop { color: var(--danger); font-size: 14px; }
+.cart-row input { width: 48px; height: 36px; flex-shrink: 0; text-align: center; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; }
+.pay-row { margin: 12px 0; }
+.sell-dialog .sell-products { max-height: 30dvh; flex-shrink: 0; }
+.hi-receipt { background: none; border: 0; font-size: 16px; cursor: pointer; padding: 6px; }
+.sell-dialog .sell-search { flex-shrink: 0; min-height: 46px; }

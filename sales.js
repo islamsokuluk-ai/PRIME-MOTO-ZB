@@ -46,55 +46,64 @@ const Sales = (() => {
 
   function cache() { return _cache; }
 
-  async function create(productId, qty, discount = { type: 'percent', value: 0 }) {
-    const product = await Products.byId(productId);
-    if (!product) { UI.toast('Товар не найден', 'error'); return null; }
-    qty = safeNumber(qty);
-    if (!Number.isInteger(qty) || qty <= 0) { UI.toast('Укажите целое количество', 'error'); return null; }
-    const available = safeNumber(product.qty);
-    if (qty > available) { UI.toast('Недостаточно на складе', 'error'); return null; }
+  const PAYMENTS = { cash: 'Наличные', mbank: 'MBank', transfer: 'Перевод' };
 
-    const unitPrice = Math.max(0, safeNumber(product.price));
-    const unitCost = Math.max(0, safeNumber(product.cost));
-    const gross = unitPrice * qty;
-    let discountValue = Math.max(0, safeNumber(discount?.value));
-    let discountAmount = 0;
+  /* Суммы по строкам чека: общая скидка делится между товарами пропорционально */
+  function calcOrder(lines, discount) {
+    const gross = lines.reduce((a, l) => a + Math.max(0, safeNumber(l.product.price)) * l.qty, 0);
+    let value = Math.max(0, safeNumber(discount.value));
+    if (discount.type === 'percent') value = Math.min(value, 100);
+    const total = Math.round(discount.type === 'percent' ? gross * value / 100 : Math.min(value, gross));
+    let left = total, restGross = gross;
+    const rows = lines.map((l) => {
+      const price = Math.max(0, safeNumber(l.product.price)), cost = Math.max(0, safeNumber(l.product.cost));
+      const sum = price * l.qty;
+      const off = restGross ? Math.round(left * sum / restGross) : 0;
+      left -= off; restGross -= sum;
+      const revenue = Math.max(0, Math.round(sum - off));
+      return { ...l, price, cost, discountAmount: off, discountValue: discount.type === 'percent' ? value : off, revenue, profit: revenue - cost * l.qty };
+    });
+    return { rows, gross, discountAmount: total, revenue: rows.reduce((a, r) => a + r.revenue, 0), profit: rows.reduce((a, r) => a + r.profit, 0) };
+  }
 
-    if (discount?.type === 'percent') {
-      discountValue = Math.min(discountValue, 100);
-      discountAmount = gross * discountValue / 100;
-    } else {
-      discountAmount = Math.min(discountValue, gross);
+  /* Один чек = несколько записей продаж с общим orderId */
+  async function createOrder(cart, discount, payment) {
+    const lines = [];
+    for (const item of cart) {
+      const product = await Products.byId(item.id);
+      if (!product) { UI.toast('Товар не найден', 'error'); return null; }
+      if (!Number.isInteger(item.qty) || item.qty <= 0) { UI.toast('Укажите целое количество', 'error'); return null; }
+      if (item.qty > safeNumber(product.qty)) { UI.toast(`Недостаточно на складе: ${product.name}`, 'error'); return null; }
+      lines.push({ product, qty: item.qty });
     }
-
-    const revenue = Math.max(0, Math.round(gross - discountAmount));
-    const cost = unitCost * qty;
-    const profit = revenue - cost;
-    const sale = {
-      id: DB.uid('sale'),
-      productId,
-      productName: String(product.name || 'Товар'),
-      sku: String(product.sku || ''),
-      qty,
-      price: unitPrice,
-      cost: unitCost,
-      discountType: discount?.type === 'fixed' ? 'fixed' : 'percent',
-      discountValue,
-      discountAmount: Math.round(discountAmount),
-      revenue,
-      profit,
-      date: Date.now()
-    };
-
-    try {
+    const orderId = DB.uid('ord'), date = Date.now();
+    const sales = calcOrder(lines, discount).rows.map((r) => ({
+      id: DB.uid('sale'), orderId, payment,
+      productId: r.product.id, productName: String(r.product.name || 'Товар'), sku: String(r.product.sku || ''),
+      qty: r.qty, price: r.price, cost: r.cost,
+      discountType: discount.type, discountValue: r.discountValue, discountAmount: r.discountAmount,
+      revenue: r.revenue, profit: r.profit, date
+    }));
+    for (const sale of sales) {
       await DB.add(DB.STORES.sales, sale);
-      await Products.decrease(productId, qty);
-      return sale;
-    } catch (error) {
-      console.error('[PRIME MOTO] Ошибка создания продажи:', error);
-      UI.toast('Не удалось сохранить продажу. Проверьте резервную копию.', 'error', 5000);
-      return null;
+      await Products.decrease(sale.productId, sale.qty);
     }
+    return sales;
+  }
+
+  function receiptText(sales) {
+    const total = sales.reduce((a, s) => a + safeNumber(s.revenue), 0);
+    const off = sales.reduce((a, s) => a + safeNumber(s.discountAmount), 0);
+    const date = toTimestamp(sales[0]?.date);
+    return ['PRIME MOTO — чек', date ? `${UI.fmtDate(date)} ${UI.fmtTime(date)}` : '', '',
+      ...sales.map((s) => `• ${s.productName || s.name || 'Товар'} — ${s.qty} × ${UI.money(s.price)}`),
+      '', off > 0 ? `Скидка: ${UI.money(off)}` : null, `Итого: ${UI.money(total)}`,
+      PAYMENTS[sales[0]?.payment] ? `Оплата: ${PAYMENTS[sales[0].payment]}` : null,
+      'Спасибо за покупку!'].filter((x) => x !== null).join('\n');
+  }
+
+  function sendReceipt(sales) {
+    window.open('https://wa.me/?text=' + encodeURIComponent(receiptText(sales)), '_blank', 'noopener');
   }
 
   async function remove(id) {
@@ -143,87 +152,82 @@ const Sales = (() => {
     wrap.innerHTML = `
       <div class="search-box glass sell-search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
-        <input type="text" id="sellSearch" placeholder="Найти товар…" autocomplete="off" />
+        <input type="text" id="sellSearch" placeholder="Нажмите на товар, чтобы добавить…" autocomplete="off" />
       </div>
       <div class="sell-products" id="sellProducts"></div>
       <div class="sell-cart hidden" id="sellCart"></div>`;
 
-    let selected = preselectId ? products.find((p) => p.id === preselectId) : null;
-    let qty = 1, discountType = 'percent', discountValue = 0;
+    const cart = new Map();   // id товара -> количество
+    const byId = (id) => products.find((p) => p.id === id);
+    if (byId(preselectId)) cart.set(preselectId, 1);
+    let discountType = 'percent', discountValue = 0, payment = 'cash';
 
-    function renderList(q = '') {
+    const setQty = (id, qty) => cart.set(id, Math.min(Math.max(1, Math.floor(qty) || 1), safeNumber(byId(id).qty)));
+    const lines = () => [...cart].map(([id, qty]) => ({ product: byId(id), qty }));
+
+    function renderList() {
+      const needle = String(wrap.querySelector('#sellSearch').value || '').trim().toLowerCase();
       const listEl = wrap.querySelector('#sellProducts');
-      if (!listEl) return;
-      const needle = String(q || '').trim().toLowerCase();
-      const filtered = products.filter((p) => {
-        const name = String(p.name || '').toLowerCase();
-        const sku = String(p.sku || '').toLowerCase();
-        return !needle || name.includes(needle) || sku.includes(needle);
-      });
-      listEl.innerHTML = filtered.map((p) => `
-        <button type="button" class="sell-item ${selected?.id === p.id ? 'active' : ''}" data-pick="${UI.esc(p.id)}">
+      listEl.innerHTML = products.filter((p) => !needle || `${p.name} ${p.sku || ''}`.toLowerCase().includes(needle)).map((p) => `
+        <button type="button" class="sell-item ${cart.has(p.id) ? 'active' : ''}" data-pick="${UI.esc(p.id)}">
           <div class="sell-item-name">${UI.esc(p.name)}</div>
-          <div class="sell-item-meta"><span>${UI.money(p.price)}</span><span class="muted"> · ${UI.num(p.qty)} шт</span></div>
+          <div class="sell-item-meta"><span>${UI.money(p.price)}</span><span class="muted"> · ${UI.num(p.qty)} шт${cart.has(p.id) ? ` · в чеке ${cart.get(p.id)}` : ''}</span></div>
         </button>`).join('') || UI.empty('Ничего не найдено', '🔍');
-
       listEl.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
-        selected = products.find((p) => p.id === b.dataset.pick) || null;
-        qty = 1;
-        discountValue = 0;
-        renderList(wrap.querySelector('#sellSearch')?.value || '');
-        renderCart();
+        const id = b.dataset.pick, top = listEl.scrollTop;
+        setQty(id, (cart.get(id) || 0) + 1);
+        renderList(); renderCart();
+        listEl.scrollTop = top;
       }));
     }
 
-    function calcTotals() {
-      if (!selected) return { gross: 0, discountAmount: 0, revenue: 0, profit: 0 };
-      const unitPrice = Math.max(0, safeNumber(selected.price));
-      const unitCost = Math.max(0, safeNumber(selected.cost));
-      const gross = unitPrice * qty;
-      let dValue = Math.max(0, safeNumber(discountValue));
-      let discountAmount = discountType === 'percent' ? gross * Math.min(dValue, 100) / 100 : Math.min(dValue, gross);
-      if (!Number.isFinite(discountAmount)) discountAmount = 0;
-      const revenue = Math.max(0, Math.round(gross - discountAmount));
-      return { gross: Math.round(gross), discountAmount: Math.round(discountAmount), revenue, profit: revenue - unitCost * qty };
-    }
+    const summary = (t) => `
+      ${t.discountAmount > 0 ? `<div class="cart-line"><span>Скидка</span><strong class="warn">−${UI.money(t.discountAmount)}</strong></div>` : ''}
+      <div class="cart-line big"><span>Итого</span><strong>${UI.money(t.revenue)}</strong></div>
+      <div class="cart-line"><span>Прибыль</span><strong class="accent">${UI.money(t.profit)}</strong></div>`;
 
     function renderCart() {
-      const cart = wrap.querySelector('#sellCart');
-      if (!cart) return;
-      if (!selected) { cart.classList.add('hidden'); cart.innerHTML = ''; return; }
-      cart.classList.remove('hidden');
-      qty = Math.min(Math.max(1, qty), Math.max(1, safeNumber(selected.qty)));
-      const t = calcTotals();
-      cart.innerHTML = `
-        <div class="cart-name">${UI.esc(selected.name)}</div>
-        <div class="qty-stepper">
-          <button type="button" id="qtyMinus">−</button>
-          <input type="number" inputmode="numeric" id="qtyInput" min="1" max="${Math.max(1, safeNumber(selected.qty))}" value="${qty}" />
-          <button type="button" id="qtyPlus">+</button>
-        </div>
+      const el = wrap.querySelector('#sellCart');
+      el.classList.toggle('hidden', !cart.size);
+      if (!cart.size) { el.innerHTML = ''; return; }
+      const t = calcOrder(lines(), { type: discountType, value: discountValue });
+      el.innerHTML = `
+        ${t.rows.map((r) => `
+          <div class="cart-row" data-id="${UI.esc(r.product.id)}">
+            <div class="cart-row-name">${UI.esc(r.product.name)}<span class="muted">${UI.money(r.price * r.qty)}</span></div>
+            <button type="button" data-step="-1">−</button>
+            <input type="number" inputmode="numeric" min="1" value="${r.qty}" />
+            <button type="button" data-step="1">+</button>
+            <button type="button" class="cart-drop" title="Убрать">✕</button>
+          </div>`).join('')}
         <div class="discount-row">
-          <label>Скидка</label>
+          <label>Скидка на чек</label>
           <div class="discount-controls">
-            <input type="number" inputmode="decimal" id="discountInput" min="0" step="1" value="${discountValue}" placeholder="0" />
+            <input type="number" inputmode="decimal" id="discountInput" min="0" value="${discountValue}" />
             <div class="discount-toggle">
               <button type="button" class="dtype ${discountType === 'percent' ? 'active' : ''}" data-type="percent">%</button>
               <button type="button" class="dtype ${discountType === 'fixed' ? 'active' : ''}" data-type="fixed">с</button>
             </div>
           </div>
         </div>
-        <div class="cart-summary">
-          ${t.discountAmount > 0 ? `<div class="cart-line"><span>Без скидки</span><strong style="text-decoration:line-through;opacity:.6">${UI.money(t.gross)}</strong></div><div class="cart-line"><span>Скидка</span><strong class="warn">−${UI.money(t.discountAmount)}</strong></div>` : ''}
-          <div class="cart-line big"><span>Выручка</span><strong>${UI.money(t.revenue)}</strong></div>
-          <div class="cart-line big"><span>Прибыль</span><strong class="accent">${UI.money(t.profit)}</strong></div>
-        </div>`;
-
-      cart.querySelector('#qtyMinus')?.addEventListener('click', () => { qty = Math.max(1, qty - 1); renderCart(); });
-      cart.querySelector('#qtyPlus')?.addEventListener('click', () => { qty = Math.min(Math.max(1, safeNumber(selected.qty)), qty + 1); renderCart(); });
-      cart.querySelector('#qtyInput')?.addEventListener('change', (e) => { qty = Math.min(Math.max(1, safeNumber(selected.qty)), Math.max(1, safeNumber(e.target.value))); renderCart(); });
-      cart.querySelector('#discountInput')?.addEventListener('change', (e) => { discountValue = Math.max(0, safeNumber(e.target.value)); renderCart(); });
-      cart.querySelectorAll('.dtype').forEach((b) => b.addEventListener('click', () => { discountType = b.dataset.type === 'fixed' ? 'fixed' : 'percent'; renderCart(); }));
+        <div class="segmented pay-row">${Object.entries(PAYMENTS).map(([k, v]) => `<button type="button" class="seg ${payment === k ? 'active' : ''}" data-pay="${k}">${v}</button>`).join('')}</div>
+        <div class="cart-summary">${summary(t)}</div>`;
+      const update = () => { renderList(); renderCart(); };
+      el.querySelectorAll('.cart-row').forEach((row) => {
+        const id = row.dataset.id;
+        row.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { setQty(id, cart.get(id) + Number(b.dataset.step)); update(); }));
+        row.querySelector('input').addEventListener('change', (e) => { setQty(id, Number(e.target.value)); update(); });
+        row.querySelector('.cart-drop').addEventListener('click', () => { cart.delete(id); update(); });
+      });
+      el.querySelector('#discountInput').addEventListener('input', (e) => {
+        discountValue = Math.max(0, safeNumber(e.target.value));
+        el.querySelector('.cart-summary').innerHTML = summary(calcOrder(lines(), { type: discountType, value: discountValue }));
+      });
+      el.querySelectorAll('.dtype').forEach((b) => b.addEventListener('click', () => { discountType = b.dataset.type; renderCart(); }));
+      el.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => { payment = b.dataset.pay; renderCart(); }));
     }
 
+    wrap.querySelector('#sellSearch').addEventListener('input', renderList);
     renderList();
     renderCart();
 
@@ -232,13 +236,24 @@ const Sales = (() => {
       actions: [
         { label: 'Отмена', class: 'btn-ghost', onClick: (close) => close() },
         { label: 'Продать', class: 'btn-primary', onClick: async (close) => {
-          if (!selected) { UI.toast('Выберите товар', 'error'); return; }
-          const sale = await create(selected.id, qty, { type: discountType, value: discountValue });
-          if (sale) { close(); UI.toast(sale.discountAmount > 0 ? `Продано на ${UI.money(sale.revenue)} (скидка ${UI.money(sale.discountAmount)})` : `Продано на ${UI.money(sale.revenue)}`, 'success'); App.refresh(); }
+          if (!cart.size) { UI.toast('Выберите товар', 'error'); return; }
+          // скидку берём из поля, даже если событие change ещё не сработало
+          discountValue = Math.max(0, safeNumber(wrap.querySelector('#discountInput')?.value));
+          const sales = await createOrder([...cart].map(([id, qty]) => ({ id, qty })), { type: discountType, value: discountValue }, payment);
+          if (!sales) return;
+          close();
+          App.refresh();
+          UI.modal({
+            title: 'Продано ✓',
+            body: `<p class="modal-text" style="white-space:pre-line">${UI.esc(receiptText(sales))}</p>`,
+            actions: [
+              { label: 'Готово', class: 'btn-ghost', onClick: (c) => c() },
+              { label: 'Чек в WhatsApp', class: 'btn-primary', onClick: (c) => { sendReceipt(sales); c(); } }
+            ]
+          });
         }}
       ]
     });
-    wrap.querySelector('#sellSearch')?.addEventListener('input', (e) => renderList(e.target.value));
   }
 
   async function renderHistory(filterText = '', range = 'all') {
@@ -289,8 +304,9 @@ const Sales = (() => {
           const profit = safeNumber(s.profit);
           const id = typeof s.id === 'string' || typeof s.id === 'number' ? String(s.id) : '';
           return `<div class="history-item glass" data-id="${UI.esc(id)}">
-            <div class="hi-main"><div class="hi-name">${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}</div></div>
+            <div class="hi-main"><div class="hi-name">${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}${PAYMENTS[s.payment] ? ` · ${PAYMENTS[s.payment]}` : ''}</div></div>
             <div class="hi-side"><div class="hi-rev">${UI.money(revenue)}</div><div class="hi-profit accent">${profit >= 0 ? '+' : ''}${UI.money(profit)}</div></div>
+            ${id ? `<button type="button" class="hi-receipt" data-receipt="${UI.esc(id)}" title="Чек в WhatsApp">🧾</button>` : ''}
             ${id ? `<button type="button" class="hi-del" data-del="${UI.esc(id)}" title="Удалить">✕</button>` : ''}
           </div>`;
         }).join('')}</div>`;
@@ -301,6 +317,10 @@ const Sales = (() => {
         listEl.querySelector('.history-more').addEventListener('click', () => { limit += STEP; renderHistory(filterText, range); });
       }
 
+      listEl.querySelectorAll('[data-receipt]').forEach((b) => b.addEventListener('click', () => {
+        const sale = _cache.find((s) => String(s.id) === b.dataset.receipt);
+        if (sale) sendReceipt(sale.orderId ? _cache.filter((s) => s.orderId === sale.orderId) : [sale]);
+      }));
       listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => confirmRemove(b.dataset.del)));
     } catch (error) {
       console.error('[PRIME MOTO] Ошибка истории продаж:', error);
@@ -312,5 +332,5 @@ const Sales = (() => {
     }
   }
 
-  return { all, cache, create, remove, inRange, openSell, renderHistory, toTimestamp };
+  return { all, cache, createOrder, PAYMENTS, remove, inRange, openSell, renderHistory, toTimestamp };
 })();

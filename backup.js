@@ -86,8 +86,8 @@ const Backup = (() => {
       const sales = (await DB.getAll(DB.STORES.sales)).filter((s) => s && typeof s === 'object').sort((a,b) => Sales.toTimestamp(b.date)-Sales.toTimestamp(a.date));
       if (!sales.length) { UI.toast('Нет продаж для экспорта', 'error'); return; }
       const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-      const head = ['Дата','Время','Товар','Артикул','Кол-во','Цена','Скидка','Выручка','Прибыль'];
-      const rows = sales.map((s) => [Sales.toTimestamp(s.date) ? UI.fmtDate(Sales.toTimestamp(s.date)) : '', Sales.toTimestamp(s.date) ? UI.fmtTime(Sales.toTimestamp(s.date)) : '', s.productName || s.name || 'Товар', s.sku || '', s.qty || 0, s.price || 0, s.discountAmount || 0, s.revenue || 0, s.profit || 0].map(q).join(';'));
+      const head = ['Дата','Время','Товар','Артикул','Кол-во','Цена','Скидка','Выручка','Прибыль','Оплата'];
+      const rows = sales.map((s) => [Sales.toTimestamp(s.date) ? UI.fmtDate(Sales.toTimestamp(s.date)) : '', Sales.toTimestamp(s.date) ? UI.fmtTime(Sales.toTimestamp(s.date)) : '', s.productName || s.name || 'Товар', s.sku || '', s.qty || 0, s.price || 0, s.discountAmount || 0, s.revenue || 0, s.profit || 0, Sales.PAYMENTS[s.payment] || ''].map(q).join(';'));
       const csv = '\uFEFF' + [head.map(q).join(';'), ...rows].join('\r\n');
       const blob = new Blob([csv], { type:'text/csv;charset=utf-8' }); const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href=url; a.download=`prime-moto-sales-${new Date().toISOString().slice(0,10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);

@@ -6,13 +6,13 @@ const Stats = (() => {
 
   /* ---- Агрегаты по массиву продаж ---- */
   function aggregate(sales) {
+    const count = new Set(sales.map((s) => s.orderId || s.id)).size;
     return sales.reduce((acc, s) => {
       acc.revenue += s.revenue;
       acc.profit += s.profit;
-      acc.count += 1;
       acc.units += s.qty;
       return acc;
-    }, { revenue: 0, profit: 0, count: 0, units: 0 });
+    }, { revenue: 0, profit: 0, count, units: 0 });
   }
 
   /* ---- Стоимость склада ---- */
@@ -77,6 +77,13 @@ const Stats = (() => {
         <div class="metric-value">${m.value}</div>
       </div>
     `).join('');
+
+    // Сегодня по способам оплаты
+    const pay = {};
+    today.forEach((s) => { const k = Sales.PAYMENTS[s.payment] || 'Не указано'; pay[k] = (pay[k] || 0) + s.revenue; });
+    document.getElementById('payPanel').classList.toggle('hidden', !today.length);
+    document.getElementById('payToday').innerHTML = Object.entries(pay).map(([k, v]) =>
+      `<div class="fin-row"><span>${k}</span><strong>${UI.money(v)}</strong></div>`).join('');
 
     // Финансы за 30 дней
     const dash = document.getElementById('dashFin');
