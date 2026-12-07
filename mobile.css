@@ -44,7 +44,7 @@
 
 /* ---- Учёт «чёлки» iPhone ---- */
 @supports (padding: max(0px)) {
-  .app { padding-bottom: env(safe-area-inset-bottom); }
+  /* нижний отступ уже учтён в .tabbar */
 }
 
 /* ---- Наведение только для устройств с мышью ---- */

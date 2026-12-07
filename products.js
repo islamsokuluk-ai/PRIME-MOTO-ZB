@@ -6,6 +6,8 @@
 const Products = (() => {
 
   let _cache = [];
+  let _stock = 'all';
+  let _shown = [];
 
   /* ---- Загрузка всех товаров ---- */
   async function all() {
@@ -124,6 +126,13 @@ const Products = (() => {
       );
     }
 
+    if (_stock === 'low') items = items.filter((p) => isLow(p) && Number(p.qty) > 0);
+    if (_stock === 'out') items = items.filter((p) => !(Number(p.qty) > 0));
+    _shown = items;
+    const units = items.reduce((a, p) => a + (Number(p.qty) || 0), 0);
+    document.getElementById('stockSummary').textContent = `Позиций: ${items.length} · ${UI.num(units)} шт · склад ${UI.money(items.reduce((a, p) => a + stockValue(p), 0))}`;
+    document.getElementById('shareBuyBtn').classList.toggle('hidden', _stock === 'all' || !items.length);
+
     // Обновляем список категорий в фильтре
     _renderCategoryFilter(category);
 
@@ -143,6 +152,22 @@ const Products = (() => {
       b.addEventListener('click', () => openRestock(b.dataset.restock)));
     listEl.querySelectorAll('[data-del]').forEach((b) =>
       b.addEventListener('click', () => _confirmDelete(b.dataset.del)));
+  }
+
+  function setStock(value) {
+    _stock = value;
+    document.querySelectorAll('#stockFilter .seg').forEach((s) => s.classList.toggle('active', s.dataset.stock === value));
+    return App.refresh();
+  }
+
+  /* Список для поставщика: отправить или скопировать */
+  async function shareBuyList() {
+    const text = 'PRIME MOTO — нужно докупить:\n' + _shown.map((p) =>
+      `• ${p.name} — остаток ${Number(p.qty) || 0}${p.supplier ? ` (${p.supplier})` : ''}`).join('\n');
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); UI.toast('Список скопирован', 'success'); }
+    } catch (e) { if (e.name !== 'AbortError') UI.toast('Не удалось отправить список', 'error'); }
   }
 
   function _renderCategoryFilter(selected) {
@@ -366,6 +391,6 @@ const Products = (() => {
   return {
     all, cache, byId, save, remove, restock, decrease,
     profitPerUnit, stockValue, isLow, categories,
-    render, openForm, openRestock
+    render, openForm, openRestock, setStock, shareBuyList
   };
 })();

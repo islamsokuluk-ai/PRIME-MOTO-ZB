@@ -121,6 +121,13 @@
           <select id="categoryFilter" class="select glass"></select>
         </div>
 
+        <div class="segmented glass" id="stockFilter">
+          <button class="seg active" data-stock="all">Все</button>
+          <button class="seg" data-stock="low">Мало</button>
+          <button class="seg" data-stock="out">Закончились</button>
+        </div>
+        <div class="stock-summary"><span id="stockSummary"></span><button class="btn-ghost small hidden" id="shareBuyBtn" type="button">📋 Список закупки</button></div>
+
         <div id="productsList" class="products-grid"><!-- injected --></div>
       </section>
 

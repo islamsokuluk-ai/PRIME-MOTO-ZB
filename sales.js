@@ -102,6 +102,28 @@ const Sales = (() => {
     await DB.remove(DB.STORES.sales, id);
   }
 
+  function confirmRemove(id) {
+    const run = async (restore, close) => {
+      const sale = await DB.get(DB.STORES.sales, id);
+      if (sale) {
+        await remove(id);
+        const back = restore && await Products.restock(sale.productId, safeNumber(sale.qty), null, false);
+        UI.toast(!restore ? 'Запись удалена' : back ? 'Товар вернулся на склад' : 'Запись удалена. Товара больше нет в каталоге', 'success');
+      }
+      close();
+      App.refresh();
+    };
+    UI.modal({
+      title: 'Удалить продажу?',
+      body: '<p class="modal-text">Если клиент вернул товар, выберите «Вернуть на склад».</p>',
+      actions: [
+        { label: 'Отмена', class: 'btn-ghost', onClick: (c) => c() },
+        { label: 'Только удалить', class: 'btn-danger', onClick: (c) => run(false, c) },
+        { label: 'Вернуть на склад', class: 'btn-primary', onClick: (c) => run(true, c) }
+      ]
+    });
+  }
+
   function inRange(sales, range) {
     if (range === 'all') return Array.isArray(sales) ? sales : [];
     const now = new Date();
@@ -279,12 +301,7 @@ const Sales = (() => {
         listEl.querySelector('.history-more').addEventListener('click', () => { limit += STEP; renderHistory(filterText, range); });
       }
 
-      listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
-        UI.confirm('Удалить эту продажу из истории?', async () => {
-          try { await remove(b.dataset.del); UI.toast('Запись удалена', 'success'); App.refresh(); }
-          catch (error) { console.error('[PRIME MOTO] Не удалось удалить продажу:', error); UI.toast('Не удалось удалить продажу', 'error'); }
-        }, 'Удалить');
-      }));
+      listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => confirmRemove(b.dataset.del)));
     } catch (error) {
       console.error('[PRIME MOTO] Ошибка истории продаж:', error);
       if (countEl) countEl.textContent = 'Ошибка загрузки';

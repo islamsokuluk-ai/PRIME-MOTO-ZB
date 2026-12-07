@@ -60,6 +60,8 @@ const App = (() => {
     document.getElementById('quickSellBtn')?.addEventListener('click', () => Sales.openSell());
     document.getElementById('aiBtn')?.addEventListener('click', () => navigate('ai'));
     document.getElementById('addProductBtn')?.addEventListener('click', () => Products.openForm());
+    document.querySelectorAll('#stockFilter .seg').forEach((b) => b.addEventListener('click', () => Products.setStock(b.dataset.stock)));
+    document.getElementById('shareBuyBtn')?.addEventListener('click', () => Products.shareBuyList());
     document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.goto)));
     document.querySelectorAll('#statsRange .seg').forEach((seg) => seg.addEventListener('click', () => {
       document.querySelectorAll('#statsRange .seg').forEach((s) => s.classList.remove('active'));
