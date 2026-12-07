@@ -10,6 +10,7 @@ const Products = (() => {
   /* ---- Загрузка всех товаров ---- */
   async function all() {
     _cache = await DB.getAll(DB.STORES.products);
+    _cache = _cache.filter(Boolean).map((p) => ({ ...p, name: String(p.name || 'Товар') }));
     _cache.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
     return _cache;
   }
@@ -39,6 +40,7 @@ const Products = (() => {
     if (id) {
       const existing = await byId(id);
       const updated = { ...existing, ...data, id, updatedAt: now };
+      for (const k of ['cost', 'price', 'qty', 'minQty']) updated[k] = Number(updated[k]) || 0;
       await DB.put(DB.STORES.products, updated);
       return updated;
     }
@@ -216,9 +218,9 @@ const Products = (() => {
       </div>
 
       <div class="row-2">
-        <div class="field"><label>Закупка (₽) *</label>
+        <div class="field"><label>Закупка (сом) *</label>
           <input name="cost" type="number" min="0" step="1" required value="${p?.cost ?? ''}" /></div>
-        <div class="field"><label>Продажа (₽) *</label>
+        <div class="field"><label>Продажа (сом) *</label>
           <input name="price" type="number" min="0" step="1" required value="${p?.price ?? ''}" /></div>
       </div>
 
@@ -240,18 +242,15 @@ const Products = (() => {
 
     let photoData = p?.photo || '';
 
-    // Загрузка фото -> base64
+    // Загрузка фото -> сжатый JPEG (base64)
+    let photoJob = Promise.resolve();
     form.querySelector('#photoInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        photoData = _compress(reader.result, (data) => {
-          photoData = data;
-          form.querySelector('#photoPreview').innerHTML = `<img src="${data}" />`;
-        });
-      };
-      reader.readAsDataURL(file);
+      photoJob = _compress(file).then((data) => {
+        photoData = data;
+        form.querySelector('#photoPreview').innerHTML = `<img src="${data}" />`;
+      }).catch(() => UI.toast('Не удалось прочитать фото. Выберите JPG или PNG', 'error', 4000));
     });
 
     // Живой расчёт прибыли
@@ -277,6 +276,7 @@ const Products = (() => {
           class: 'btn-primary',
           onClick: async (close) => {
             if (!form.name.value.trim()) { UI.toast('Введите название', 'error'); return; }
+            await photoJob;
             await save({
               name: form.name.value.trim(),
               sku: form.sku.value.trim(),
@@ -299,23 +299,25 @@ const Products = (() => {
   }
 
   /* ---- Сжатие фото до ~600px ---- */
-  function _compress(dataUrl, cb) {
-    const img = new Image();
-    img.onload = () => {
-      const max = 600;
-      let { width, height } = img;
-      if (width > max || height > max) {
-        const r = Math.min(max / width, max / height);
-        width = Math.round(width * r);
-        height = Math.round(height * r);
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width; canvas.height = height;
-      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      cb(canvas.toDataURL('image/jpeg', 0.8));
-    };
-    img.src = dataUrl;
-    return dataUrl;
+  function _compress(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const r = Math.min(1, 600 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * r);
+        canvas.height = Math.round(img.height * r);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
   }
 
   /* ---- Пополнение остатка ---- */

@@ -51,7 +51,12 @@ const Finance = (() => {
     return 0;
   }
 
+  const clean = (list) => (list || []).filter(Boolean).map((e) => ({
+    ...e, date: Sales.toTimestamp(e.date), amount: Number(e.amount) || 0
+  }));
+
   function compute(range, sales, expenses, products) {
+    expenses = clean(expenses);
     const from = fromTs(range);
     const S = sales.filter((s) => s.date >= from);
     const E = expenses.filter((e) => e.date >= from);
@@ -101,6 +106,7 @@ const Finance = (() => {
   }
 
   function monthly(sales, expenses, n = 6) {
+    expenses = clean(expenses);
     const now = new Date();
     const rows = [];
     for (let i = n - 1; i >= 0; i--) {
@@ -228,11 +234,12 @@ const Finance = (() => {
 
   /* ---------- Форма расхода ---------- */
   function openExpenseForm() {
-    const today = new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const form = document.createElement('form');
     form.className = 'product-form';
     form.innerHTML = `
-      <div class="field"><label>Сумма (₽) *</label>
+      <div class="field"><label>Сумма (сом) *</label>
         <input name="amount" type="number" min="1" step="1" required placeholder="15000" /></div>
       <div class="row-2">
         <div class="field"><label>Категория</label>

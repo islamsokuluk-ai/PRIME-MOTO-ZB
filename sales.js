@@ -25,7 +25,14 @@ const Sales = (() => {
   async function all() {
     try {
       const rows = await DB.getAll(DB.STORES.sales);
-      _cache = Array.isArray(rows) ? rows.filter((s) => s && typeof s === 'object') : [];
+      _cache = (Array.isArray(rows) ? rows : []).filter((s) => s && typeof s === 'object').map((s) => ({
+        ...s,
+        productName: String(s.productName || s.name || 'Товар'),
+        date: toTimestamp(s.date),
+        qty: safeNumber(s.qty), price: safeNumber(s.price), cost: safeNumber(s.cost),
+        revenue: safeNumber(s.revenue), profit: safeNumber(s.profit),
+        discountAmount: safeNumber(s.discountAmount)
+      }));
       _cache.sort((a, b) => toTimestamp(b.date) - toTimestamp(a.date));
       return _cache;
     } catch (error) {
@@ -176,7 +183,7 @@ const Sales = (() => {
             <input type="number" inputmode="decimal" id="discountInput" min="0" step="1" value="${discountValue}" placeholder="0" />
             <div class="discount-toggle">
               <button type="button" class="dtype ${discountType === 'percent' ? 'active' : ''}" data-type="percent">%</button>
-              <button type="button" class="dtype ${discountType === 'fixed' ? 'active' : ''}" data-type="fixed">₽</button>
+              <button type="button" class="dtype ${discountType === 'fixed' ? 'active' : ''}" data-type="fixed">с</button>
             </div>
           </div>
         </div>

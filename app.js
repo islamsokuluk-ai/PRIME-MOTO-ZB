@@ -101,11 +101,15 @@ const App = (() => {
 
   async function init() {
     registerSW();
-    await DB.open();
-    await Settings.init();
-    Search.init(); Finance.init(); AI.init();
-    try { await Cloud.init(); } catch (error) { console.warn('[Cloud] Не инициализировалось:', error); }
+    // Сбой одного модуля не должен оставлять мёртвые кнопки или вечную заставку
+    const step = async (name, fn) => { try { await fn(); } catch (error) { console.error(`[PRIME MOTO] ${name}:`, error); UI.toast(`Ошибка запуска: ${name}`, 'error', 5000); } };
     bindEvents(); bindInstall(); bindConnectivity();
+    await step('база данных', () => DB.open());
+    await step('облако', () => Cloud.init());
+    await step('настройки', () => Settings.init());
+    await step('поиск', () => Search.init());
+    await step('финансы', () => Finance.init());
+    await step('ИИ', () => AI.init());
     await render('dashboard');
     hideSplash();
     setTimeout(() => Backup.remind(), 4000);

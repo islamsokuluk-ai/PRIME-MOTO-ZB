@@ -30,8 +30,9 @@ const Cloud = (() => {
   const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
   function cfg() {
-    const o = lsGet(LS_CFG, {}) || {};
     const f = window.PM_CLOUD || {};
+    // Настройки из cloud-config.js главнее старых значений в localStorage
+    const o = preconfigured() ? {} : (lsGet(LS_CFG, {}) || {});
     return {
       url: (o.url || f.url || '').replace(/\/+$/, ''),
       anonKey: o.anonKey || f.anonKey || ''
@@ -93,6 +94,8 @@ const Cloud = (() => {
 
   async function ensureSession() {
     if (!session) throw new Error('Нужно войти в облако');
+    const saved = lsGet(LS_SESSION, null);
+    if (saved && saved.expires_at > session.expires_at) session = saved;
     if (session.expires_at - 60 < Date.now() / 1000) {
       try { await authCall('refresh_token', { refresh_token: session.refresh_token }); }
       catch (e) {
@@ -142,8 +145,7 @@ const Cloud = (() => {
   /* ---------- Применение данных из облака ---------- */
   async function applyRemote(rows) {
     const local = await snapshot();
-    let expenses = null, changed = 0;
-    const getExp = async () => (expenses ??= await Finance.all());
+    let changed = 0;
 
     for (const r of rows) {
       const key = `${r.kind}:${r.id}`;
@@ -165,10 +167,11 @@ const Cloud = (() => {
       applying = true;
       try {
         if (r.kind === 'expense') {
-          const list = await getExp();
+          const list = await Finance.all();
           const i = list.findIndex((e) => e.id === r.id);
           if (r.deleted) { if (i >= 0) list.splice(i, 1); }
           else if (i >= 0) list[i] = r.data; else list.push(r.data);
+          await DB.put(DB.STORES.settings, { key: 'expenses', value: list });
         } else {
           const store = r.kind === 'product' ? DB.STORES.products : DB.STORES.sales;
           if (r.deleted) await DB.remove(store, r.id); else await DB.put(store, r.data);
@@ -179,10 +182,6 @@ const Cloud = (() => {
       changed++;
     }
 
-    if (expenses) {
-      applying = true;
-      try { await DB.put(DB.STORES.settings, { key: 'expenses', value: expenses }); } finally { applying = false; }
-    }
     return changed;
   }
 
@@ -210,7 +209,9 @@ const Cloud = (() => {
     for (const key of Object.keys(state.synced)) if (!local.has(key)) dels.push(key);
 
     const total = Object.keys(state.synced).length;
-    if (!opts.allowMassDelete && dels.length >= 10 && dels.length > total * 0.5) {
+    // Пустая локальная база (очистка браузера, сброс) не должна молча стирать облако
+    const mass = (local.size === 0 && dels.length > 1) || (dels.length >= 10 && dels.length > total * 0.5);
+    if (!opts.allowMassDelete && mass) {
       const e = new Error('MASS_DELETE'); e.code = 'MASS_DELETE'; e.count = dels.length; throw e;
     }
 
@@ -220,27 +221,24 @@ const Cloud = (() => {
       ...dels.map((k) => { const i = k.indexOf(':'); return { user_id: uid, kind: k.slice(0, i), id: k.slice(i + 1), data: null, deleted: true, h: null }; })
     ];
 
-    let i = 0, maxPushed = 0;
+    let i = 0;
     while (i < rows.length) {
       // пачки до ~700 КБ и не более 200 записей
       let size = 0; const chunk = [];
       while (i < rows.length && chunk.length < 200 && (size < 700000 || !chunk.length)) {
         size += JSON.stringify(rows[i]).length; chunk.push(rows[i++]);
       }
-      const back = await api(`${TABLE}?on_conflict=user_id,kind,id&select=updated_at`, {
+      await api(`${TABLE}?on_conflict=user_id,kind,id`, {
         method: 'POST',
-        prefer: 'resolution=merge-duplicates,return=representation',
+        prefer: 'resolution=merge-duplicates,return=minimal',
         body: chunk.map(({ h, ...r }) => r)
       });
-      (back || []).forEach((b) => { if (b.updated_at > maxPushed) maxPushed = b.updated_at; });
       chunk.forEach((r) => {
         const key = `${r.kind}:${r.id}`;
         if (r.deleted) delete state.synced[key]; else state.synced[key] = r.h;
       });
       lsSet(LS_STATE, state);
     }
-    // Свои записи уже есть локально — перематываем курсор, чтобы не тянуть их назад
-    if (maxPushed) state.cursor = Math.max(state.cursor || 0, maxPushed - OVERLAP_MS);
     return rows.length;
   }
 
@@ -256,7 +254,7 @@ const Cloud = (() => {
       const pushed = await push(opts);
       lsSet(LS_STATE, state);
       setStatus('idle', pulled || pushed ? `Загружено: ${pulled}, отправлено: ${pushed}` : 'Всё актуально');
-      if (pulled && window.App?.refresh) App.refresh();
+      if (pulled && typeof App !== 'undefined') App.refresh();
     } catch (e) {
       if (e.code === 'MASS_DELETE') {
         setStatus('error', 'Остановлено: в облаке хотят удалить много записей');
@@ -270,8 +268,12 @@ const Cloud = (() => {
     }
   }
 
+  let asking = false;
   function askMassDelete(n) {
+    if (asking) return;
+    asking = true;
     UI.modal({
+      onClose: () => { asking = false; },
       title: 'Удалить данные и в облаке?',
       body: `<p class="modal-text">На этом устройстве пропало ${n} записей. Если это случайно (сброс, очистка браузера), лучше восстановить их из облака. Если вы удалили специально — удалите их и в облаке (на других устройствах они тоже исчезнут).</p>`,
       actions: [
