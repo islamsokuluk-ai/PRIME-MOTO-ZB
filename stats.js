@@ -80,10 +80,25 @@ const Stats = (() => {
 
     // Сегодня по способам оплаты
     const pay = {};
-    today.forEach((s) => { const k = Sales.PAYMENTS[s.payment] || 'Не указано'; pay[k] = (pay[k] || 0) + s.revenue; });
+    today.forEach((s) => { const k = Sales.payName(s.payment) || 'Не указано'; pay[k] = (pay[k] || 0) + s.revenue; });
     document.getElementById('payPanel').classList.toggle('hidden', !today.length);
     document.getElementById('payToday').innerHTML = Object.entries(pay).map(([k, v]) =>
       `<div class="fin-row"><span>${k}</span><strong>${UI.money(v)}</strong></div>`).join('');
+
+    // Итог дня: текст готовим заранее, чтобы iPhone не блокировал открытие WhatsApp
+    const f1 = Finance.compute('today', sales, await Finance.all(), products);
+    const soldIds = new Set(today.map((s) => s.productId));
+    const ended = products.filter((p) => soldIds.has(p.id) && !(Number(p.qty) > 0));
+    const report = [`PRIME MOTO — итог дня ${UI.fmtDate(Date.now())}`, '',
+      `Чеков: ${agg.count}, товаров: ${agg.units} шт`,
+      `Выручка: ${UI.money(agg.revenue)}`,
+      ...Object.entries(pay).map(([k, v]) => `  ${k}: ${UI.money(v)}`),
+      `Прибыль с продаж: ${UI.money(agg.profit)}`,
+      `Расходы: ${UI.money(f1.opex)}`,
+      `Чистая прибыль: ${UI.money(f1.net)}`,
+      ...(ended.length ? ['', 'Сегодня закончились:', ...ended.map((p) => `• ${p.name}`)] : [])
+    ].join('\n');
+    document.getElementById('dayReportBtn').onclick = () => Sales.sendText(report);
 
     // Финансы за 30 дней
     const dash = document.getElementById('dashFin');

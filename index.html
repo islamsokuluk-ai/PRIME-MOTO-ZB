@@ -8,7 +8,7 @@
 
   <!-- PWA / iOS -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="PRIME MOTO" />
   <link rel="apple-touch-icon" href="icon-192.png" />
 
@@ -63,10 +63,6 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="icon-btn" id="aiBtn" title="ИИ-помощник">✨</button>
-        <button class="icon-btn" id="quickSellBtn" title="Быстрая продажа">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
       </div>
     </header>
 
@@ -81,6 +77,8 @@
         </div>
 
         <div class="metrics-grid" id="metricsGrid"><!-- injected --></div>
+
+        <button class="btn-secondary day-report" id="dayReportBtn" type="button">📤 Итог дня в WhatsApp</button>
 
         <div class="panel glass hidden" id="payPanel">
           <div class="panel-head"><h3>Сегодня по оплате</h3></div>
@@ -207,36 +205,6 @@
         <div class="panel glass"><div class="panel-head"><h3>Расходы и закупки</h3></div><div id="finExpenses" class="history-list"></div></div>
       </section>
 
-      <!-- ---------- AI ---------- -->
-      <section class="view" id="view-ai" data-view="ai">
-        <div class="section-head">
-          <h2>ИИ-помощник</h2>
-          <button class="btn-ghost small" id="aiClear">Очистить</button>
-        </div>
-        <details class="panel glass" id="aiSetupBox">
-          <summary>⚙ Подключение ИИ</summary>
-          <div class="ai-setup">
-            <p class="muted">Ключ API Anthropic хранится только на этом устройстве. В ИИ отправляется сводка по товарам, продажам и расходам.</p>
-            <div class="field"><label>Ключ API</label>
-              <input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-..." /></div>
-            <div class="field"><label>Модель (необязательно)</label>
-              <input id="aiModel" placeholder="claude-sonnet-5-5" /></div>
-            <div class="field"><label>Свой адрес API / прокси (необязательно)</label>
-              <input id="aiUrl" placeholder="https://api.anthropic.com/v1/messages" /></div>
-            <div class="setting-actions">
-              <button class="btn-primary" id="aiSave" type="button">Сохранить</button>
-              <button class="btn-ghost" id="aiForget" type="button">Удалить ключ</button>
-            </div>
-          </div>
-        </details>
-        <div class="ai-chips" id="aiChips"></div>
-        <div id="aiChat" class="ai-chat"></div>
-        <div class="ai-input glass">
-          <textarea id="aiText" rows="1" placeholder="Спросите ИИ…"></textarea>
-          <button class="btn-primary small" id="aiSend">➤</button>
-        </div>
-      </section>
-
       <!-- ---------- SETTINGS ---------- -->
       <section class="view" id="view-settings" data-view="settings">
         <div class="section-head">
@@ -246,7 +214,6 @@
         <div class="panel glass menu-list">
           <button class="menu-item" data-goto="finance"><span>💼</span><div><strong>Финансы</strong><em>прибыль, расходы, закупки, денежный поток</em></div></button>
           <button class="menu-item" data-goto="stats"><span>📊</span><div><strong>Статистика продаж</strong><em>график, топ товаров</em></div></button>
-          <button class="menu-item" data-goto="ai"><span>✨</span><div><strong>ИИ-помощник</strong><em>разбор бизнеса и советы</em></div></button>
         </div>
 
         <div class="panel glass" id="cloudPanel">
@@ -285,12 +252,6 @@
             <button class="btn-secondary" id="importBtn">⬆ Импорт JSON</button>
             <input type="file" id="importFile" accept="application/json" hidden />
           </div>
-        </div>
-
-        <div class="panel glass danger-zone">
-          <div class="panel-head"><h3>Опасная зона</h3></div>
-          <button class="btn-danger" id="resetBtn">🗑 Сбросить базу данных</button>
-          <button class="btn-ghost" id="seedBtn">Загрузить демо-данные</button>
         </div>
 
         <div class="panel glass">
@@ -341,7 +302,6 @@
   <script src="cloud-config.js"></script>
   <script src="finance.js"></script>
   <script src="cloud.js"></script>
-  <script src="ai.js"></script>
   <script src="stats.js"></script>
   <script src="search.js"></script>
   <script src="backup.js"></script>

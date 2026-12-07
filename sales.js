@@ -46,7 +46,8 @@ const Sales = (() => {
 
   function cache() { return _cache; }
 
-  const PAYMENTS = { cash: 'Наличные', mbank: 'MBank', transfer: 'Перевод' };
+  const PAYMENTS = { cash: 'Наличные', transfer: 'Перевод' };
+  const payName = (k) => PAYMENTS[k === 'mbank' ? 'transfer' : k] || '';
 
   /* Суммы по строкам чека: общая скидка делится между товарами пропорционально */
   function calcOrder(lines, discount) {
@@ -98,13 +99,14 @@ const Sales = (() => {
     return ['PRIME MOTO — чек', date ? `${UI.fmtDate(date)} ${UI.fmtTime(date)}` : '', '',
       ...sales.map((s) => `• ${s.productName || s.name || 'Товар'} — ${s.qty} × ${UI.money(s.price)}`),
       '', off > 0 ? `Скидка: ${UI.money(off)}` : null, `Итого: ${UI.money(total)}`,
-      PAYMENTS[sales[0]?.payment] ? `Оплата: ${PAYMENTS[sales[0].payment]}` : null,
+      payName(sales[0]?.payment) ? `Оплата: ${payName(sales[0].payment)}` : null,
       'Спасибо за покупку!'].filter((x) => x !== null).join('\n');
   }
 
-  function sendReceipt(sales) {
-    window.open('https://wa.me/?text=' + encodeURIComponent(receiptText(sales)), '_blank', 'noopener');
+  function sendText(text) {
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
   }
+  const sendReceipt = (sales) => sendText(receiptText(sales));
 
   async function remove(id) {
     if (!id) return;
@@ -304,7 +306,7 @@ const Sales = (() => {
           const profit = safeNumber(s.profit);
           const id = typeof s.id === 'string' || typeof s.id === 'number' ? String(s.id) : '';
           return `<div class="history-item glass" data-id="${UI.esc(id)}">
-            <div class="hi-main"><div class="hi-name">${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}${PAYMENTS[s.payment] ? ` · ${PAYMENTS[s.payment]}` : ''}</div></div>
+            <div class="hi-main"><div class="hi-name">${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}${payName(s.payment) ? ` · ${payName(s.payment)}` : ''}</div></div>
             <div class="hi-side"><div class="hi-rev">${UI.money(revenue)}</div><div class="hi-profit accent">${profit >= 0 ? '+' : ''}${UI.money(profit)}</div></div>
             ${id ? `<button type="button" class="hi-receipt" data-receipt="${UI.esc(id)}" title="Чек в WhatsApp">🧾</button>` : ''}
             ${id ? `<button type="button" class="hi-del" data-del="${UI.esc(id)}" title="Удалить">✕</button>` : ''}
@@ -332,5 +334,5 @@ const Sales = (() => {
     }
   }
 
-  return { all, cache, createOrder, PAYMENTS, remove, inRange, openSell, renderHistory, toTimestamp };
+  return { all, cache, createOrder, payName, sendText, remove, inRange, openSell, renderHistory, toTimestamp };
 })();

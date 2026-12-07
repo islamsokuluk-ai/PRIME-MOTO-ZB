@@ -1,8 +1,8 @@
 /* PRIME MOTO CRM — Service Worker */
-const VERSION = 'prime-moto-v1.5.0';
+const VERSION = 'prime-moto-v1.6.0';
 const CACHE_STATIC = `${VERSION}-static`;
 
-const SHELL = ['./','./index.html','./manifest.json','./favicon.png','./style.css','./mobile.css','./animations.css','./app.js','./version.js','./db.js','./finance.js','./ai.js','./cloud.js','./cloud-config.js','./products.js','./sales.js','./stats.js','./backup.js','./ui.js','./search.js','./settings.js','./icon-192.png','./icon-512.png'];
+const SHELL = ['./','./index.html','./manifest.json','./favicon.png','./style.css','./mobile.css','./animations.css','./app.js','./version.js','./db.js','./finance.js','./cloud.js','./cloud-config.js','./products.js','./sales.js','./stats.js','./backup.js','./ui.js','./search.js','./settings.js','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_STATIC).then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url)))).then(() => self.skipWaiting()));
