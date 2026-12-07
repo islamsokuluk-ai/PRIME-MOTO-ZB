@@ -1,5 +1,5 @@
 /* PRIME MOTO CRM — версия приложения */
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 
 document.addEventListener('DOMContentLoaded', () => {
   // В предыдущей HTML-версии подсказки для ИИ ошибочно называли Gemini «Anthropic».

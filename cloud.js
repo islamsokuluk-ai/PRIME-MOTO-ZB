@@ -243,9 +243,14 @@ const Cloud = (() => {
   }
 
   /* ---------- Главная синхронизация ---------- */
-  async function syncNow(opts = {}) {
+  let running = Promise.resolve();
+  function syncNow(opts = {}) {
+    if (syncing) { queued = true; return running; }
+    return (running = runSync(opts));
+  }
+
+  async function runSync(opts) {
     if (!session || !configured()) return;
-    if (syncing) { queued = true; return; }
     if (!navigator.onLine) { setStatus('offline', 'Нет интернета — синхронизируем позже'); return; }
     syncing = true;
     setStatus('syncing', 'Синхронизация…');

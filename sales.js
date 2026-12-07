@@ -5,6 +5,8 @@
 
 const Sales = (() => {
   let _cache = [];
+  const STEP = 100;
+  let limit = STEP, lastQuery = '';
 
   function toTimestamp(value) {
     if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
@@ -237,6 +239,13 @@ const Sales = (() => {
       if (countEl) countEl.textContent = `${items.length} записей`;
       if (!items.length) { listEl.innerHTML = UI.empty('Продаж пока нет', '🧾'); return; }
 
+      const key = `${q}|${range}`;
+      if (key !== lastQuery) { lastQuery = key; limit = STEP; }
+      const dayTotals = new Map();
+      items.forEach((s) => { const d = s.date ? UI.fmtDate(s.date) : 'Дата неизвестна'; dayTotals.set(d, (dayTotals.get(d) || 0) + s.revenue); });
+      const rest = items.length - limit;
+      items = items.slice(0, limit);
+
       const groups = new Map();
       items.forEach((s) => {
         const timestamp = toTimestamp(s.date);
@@ -246,7 +255,7 @@ const Sales = (() => {
       });
 
       listEl.innerHTML = Array.from(groups.entries()).map(([day, sales]) => {
-        const dayRevenue = sales.reduce((sum, s) => sum + safeNumber(s.revenue), 0);
+        const dayRevenue = dayTotals.get(day) || 0;
         return `<div class="history-group"><div class="history-day"><span>${UI.esc(day)}</span><span class="accent">${UI.money(dayRevenue)}</span></div>${sales.map((s) => {
           const name = String(s.productName || s.name || 'Товар');
           const timestamp = toTimestamp(s.date);
@@ -264,6 +273,11 @@ const Sales = (() => {
           </div>`;
         }).join('')}</div>`;
       }).join('');
+
+      if (rest > 0) {
+        listEl.insertAdjacentHTML('beforeend', `<button type="button" class="btn-secondary history-more">Показать ещё (${rest})</button>`);
+        listEl.querySelector('.history-more').addEventListener('click', () => { limit += STEP; renderHistory(filterText, range); });
+      }
 
       listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
         UI.confirm('Удалить эту продажу из истории?', async () => {

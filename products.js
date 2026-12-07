@@ -158,7 +158,7 @@ const Products = (() => {
     const low = isLow(p);
     const profit = profitPerUnit(p);
     const photo = p.photo
-      ? `<img src="${UI.esc(p.photo)}" alt="" class="product-photo" />`
+      ? `<img src="${UI.esc(p.photo)}" alt="" class="product-photo" loading="lazy" decoding="async" />`
       : `<div class="product-photo placeholder">${UI.esc((p.name[0] || '?').toUpperCase())}</div>`;
 
     return `

@@ -693,3 +693,8 @@ body {
 .cloud-badge[data-state="idle"] { color: var(--accent); }
 .cloud-badge[data-state="error"] { color: var(--danger); }
 .cloud-badge[data-state="syncing"] { color: #f5b942; }
+
+/* Списки из сотен элементов: без размытия, иначе телефон закрывает вкладку */
+.product-card.glass, .history-item.glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.product-card { content-visibility: auto; contain-intrinsic-size: auto 190px; }
+.history-more { width: 100%; margin-top: 12px; }

@@ -19,6 +19,50 @@ const Backup = (() => {
     } catch (error) { console.error('[Backup] Export failed:', error); UI.toast('Не удалось создать резервную копию', 'error'); }
   }
 
+  /* Объединяет копию с текущей базой: ничего не стирает, повторный импорт не даёт дублей */
+  async function merge(data) {
+    await Cloud.syncNow();   // сначала забрать то, что уже есть в облаке
+    const valid = (list, key = 'id') => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object' && x[key]);
+    const norm = (v) => String(v || '').trim().toLowerCase();
+    const current = await DB.getAll(DB.STORES.products);
+    const ids = new Set(current.map((p) => p.id));
+    const incoming = valid(data.products);
+    const incomingIds = new Set(incoming.map((p) => p.id));
+    const replaced = new Map();   // старый id -> id из копии
+    let products = 0, sales = 0;
+
+    for (const p of incoming) {
+      if (ids.has(p.id)) continue;
+      const rec = { ...p };
+      for (const k of ['cost', 'price', 'qty', 'minQty']) rec[k] = Number(rec[k]) || 0;
+      // тот же товар, заведённый заново вручную: берём его свежие цены и остаток
+      const twin = current.find((c) => !incomingIds.has(c.id) && !replaced.has(c.id) && norm(c.name) === norm(p.name) && norm(c.sku) === norm(p.sku));
+      if (twin) {
+        Object.assign(rec, { cost: Number(twin.cost) || 0, price: Number(twin.price) || 0, qty: Number(twin.qty) || 0, photo: twin.photo || rec.photo, updatedAt: Date.now() });
+        replaced.set(twin.id, p.id);
+      }
+      await DB.put(DB.STORES.products, rec);
+      if (twin) await DB.remove(DB.STORES.products, twin.id);
+      products++;
+    }
+
+    const have = new Set((await DB.getAll(DB.STORES.sales)).map((s) => s.id));
+    for (const s of await DB.getAll(DB.STORES.sales)) {
+      if (replaced.has(s.productId)) await DB.put(DB.STORES.sales, { ...s, productId: replaced.get(s.productId) });
+    }
+    for (const s of valid(data.sales)) if (!have.has(s.id)) { await DB.put(DB.STORES.sales, s); sales++; }
+
+    for (const st of valid(data.settings, 'key')) {
+      const old = await DB.get(DB.STORES.settings, st.key);
+      if (st.key === 'expenses' && Array.isArray(st.value)) {
+        const list = old?.value || [];
+        const seen = new Set(list.map((e) => e.id));
+        await DB.put(DB.STORES.settings, { key: 'expenses', value: [...list, ...st.value.filter((e) => e && !seen.has(e.id))] });
+      } else if (!old) await DB.put(DB.STORES.settings, st);
+    }
+    return { products, sales };
+  }
+
   async function importJSON(file) {
     try {
       const text = await file.text();
@@ -26,14 +70,13 @@ const Backup = (() => {
       if (!data || data.app !== 'PRIME_MOTO_CRM' || !Array.isArray(data.products) || (data.sales != null && !Array.isArray(data.sales))) {
         UI.toast('Неверный формат резервной копии', 'error'); return;
       }
-      UI.confirm(`Импортировать ${data.products.length} товаров и ${(data.sales || []).length} продаж? Текущие данные будут заменены.`, async () => {
+      UI.confirm(`Добавить из копии ${data.products.length} товаров и ${(data.sales || []).length} продаж? Текущие данные не удаляются.`, async () => {
         try {
-          await DB.wipe();
-          for (const p of data.products) if (p && typeof p === 'object' && p.id) await DB.put(DB.STORES.products, p);
-          for (const s of (data.sales || [])) if (s && typeof s === 'object' && s.id) await DB.put(DB.STORES.sales, s);
-          for (const st of (data.settings || [])) if (st && typeof st === 'object' && st.key) await DB.put(DB.STORES.settings, st);
-          UI.toast('Данные восстановлены', 'success'); App.refresh();
-        } catch (error) { console.error('[Backup] Import failed:', error); UI.toast('Импорт прерван. Оригинальная база могла быть повреждена; сделайте резервную копию.', 'error', 6000); }
+          const r = await merge(data);
+          UI.toast(`Добавлено: товаров ${r.products}, продаж ${r.sales}`, 'success', 5000);
+          App.refresh();
+          Cloud.syncNow();
+        } catch (error) { console.error('[Backup] Import failed:', error); UI.toast('Импорт прерван, загрузите файл ещё раз: ' + (error?.message || error), 'error', 6000); }
       }, 'Импортировать');
     } catch (error) { UI.toast('Ошибка чтения файла', 'error'); console.error('[Backup] Parse failed:', error); }
   }
