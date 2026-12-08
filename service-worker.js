@@ -1,5 +1,5 @@
 /* PRIME MOTO CRM — Service Worker */
-const VERSION = 'prime-moto-v1.7.0';
+const VERSION = 'prime-moto-v1.7.1';
 const CACHE_STATIC = `${VERSION}-static`;
 
 const SHELL = ['./','./index.html','./manifest.json','./favicon.png','./style.css','./mobile.css','./animations.css','./app.js','./version.js','./db.js','./finance.js','./cloud.js','./cloud-config.js','./products.js','./sales.js','./stats.js','./backup.js','./ui.js','./search.js','./settings.js','./icon-192.png','./icon-512.png'];

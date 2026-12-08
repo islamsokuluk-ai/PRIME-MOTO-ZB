@@ -61,6 +61,9 @@ input[type=search] { width: 100%; padding: 13px 14px; border-radius: 12px; borde
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const grid = document.getElementById('grid'), q = document.getElementById('q'), cats = document.getElementById('cats');
   document.getElementById('ask').href = wa('Здравствуйте! Подскажите по запчасти: ');
+  const ICONS = { 'Мотор': '⚙️', 'Электрика': '⚡', 'Тормоза': '🛑', 'Ходовая и подвеска': '🔩', 'Покрышки и камеры': '🛞',
+    'Тросы и управление': '🕹', 'Масла': '🛢', 'Прокладки и сальники': '⭕', 'Топливная система и фильтры': '⛽', 'Вариатор и трансмиссия': '🔄',
+    'Глушители': '💨', 'Пластик и кузов': '🛡', 'Шлемы и экипировка': '🪖', 'Тюнинг и декор': '✨', 'Аксессуары': '🎒', 'Инструменты': '🔧' };
   let items = [], cat = 'Все', limit = 40;
   const photos = new Map();
 
@@ -99,7 +102,7 @@ input[type=search] { width: 100%; padding: 13px 14px; border-radius: 12px; borde
     seen.disconnect(); queue = [];
     grid.innerHTML = list.slice(0, limit).map((p) => `
       <article class="card">
-        <div class="pic" data-id="${esc(p.id)}" data-photo="${p.has_photo ? 1 : ''}">${esc(p.name.charAt(0).toUpperCase())}</div>
+        <div class="pic" data-id="${esc(p.id)}" data-photo="${p.has_photo ? 1 : ''}">${ICONS[p.category] || '🏍'}</div>
         <div class="body">
           <div class="name">${esc(p.name)}</div>
           <div class="price">${p.price > 0 ? `${Number(p.price).toLocaleString('ru-RU')} сом` : 'Цена по запросу'}</div>
