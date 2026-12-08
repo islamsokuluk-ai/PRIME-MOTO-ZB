@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PRIME MOTO — мотозапчасти, Романовка (Сокулук)</title>
+<meta name="description" content="Запчасти для мотоциклов и скутеров. Сокулук, с. Романовка, ул. Фрунзе 96В. Заказ в WhatsApp.">
+<meta name="theme-color" content="#050505">
+<link rel="icon" href="favicon.png">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #060807; color: #f4f6f5; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding-bottom: 90px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+header { padding: 24px 0 14px; }
+h1 { font-size: 28px; letter-spacing: .5px; } h1 span { color: #00c853; }
+header p { color: #9aa29e; margin-top: 4px; }
+.info { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.info a, .info div { background: #141816; border: 1px solid #262c29; border-radius: 12px; padding: 8px 12px; color: inherit; text-decoration: none; font-size: 13px; }
+.bar { position: sticky; top: 0; z-index: 2; background: #060807; padding: 10px 0; }
+input[type=search] { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid #262c29; background: #141816; color: inherit; font-size: 16px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding-top: 10px; scrollbar-width: none; }
+.chips button { flex: 0 0 auto; padding: 8px 14px; border-radius: 99px; border: 1px solid #262c29; background: #141816; color: #c8cecb; font-size: 13px; cursor: pointer; }
+.chips button.on { background: #00c853; border-color: #00c853; color: #00130a; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 8px; }
+.card { background: #101311; border: 1px solid #222825; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.pic { position: relative; aspect-ratio: 1; overflow: hidden; background: #171c19; display: flex; align-items: center; justify-content: center; font-size: 40px; color: #2f5c43; font-weight: 800; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.body { padding: 10px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.name { font-weight: 600; font-size: 14px; flex: 1; overflow-wrap: anywhere; }
+.price { font-size: 18px; font-weight: 800; }
+.stock { font-size: 12px; color: #00c853; } .stock.no { color: #f0a63a; }
+.btn { display: block; text-align: center; background: #00c853; color: #00130a; font-weight: 700; padding: 10px; border-radius: 10px; text-decoration: none; }
+.btn.alt { background: #1c221f; color: #f4f6f5; }
+.float { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto; padding: 15px; border-radius: 16px; box-shadow: 0 8px 30px #000a; z-index: 3; }
+.msg { text-align: center; color: #9aa29e; padding: 40px 0; grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PRIME <span>MOTO</span></h1>
+    <p>Запчасти для мотоциклов и скутеров</p>
+    <div class="info">
+      <a href="https://2gis.kg/search/%D0%A0%D0%BE%D0%BC%D0%B0%D0%BD%D0%BE%D0%B2%D0%BA%D0%B0%2C%20%D1%83%D0%BB%D0%B8%D1%86%D0%B0%20%D0%A4%D1%80%D1%83%D0%BD%D0%B7%D0%B5%2096%D0%92" target="_blank" rel="noopener">📍 Сокулук, с. Романовка, ул. Фрунзе 96В</a>
+      <div>🕙 10:00–22:00</div>
+      <a href="tel:+996707003246">📞 +996 707 003 246</a>
+    </div>
+  </header>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Поиск: аккумулятор, свечи, масло…" autocomplete="off">
+    <div class="chips" id="cats"></div>
+  </div>
+  <main class="grid" id="grid"><p class="msg">Загружаем товары…</p></main>
+</div>
+<a class="btn float" id="ask" target="_blank" rel="noopener">💬 Написать в WhatsApp</a>
+<script src="cloud-config.js"></script>
+<script>
+(() => {
+  const PHONE = '996707003246';
+  const wa = (text) => `https://wa.me/${PHONE}?text=${encodeURIComponent(text)}`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const grid = document.getElementById('grid'), q = document.getElementById('q'), cats = document.getElementById('cats');
+  document.getElementById('ask').href = wa('Здравствуйте! Подскажите по запчасти: ');
+  let items = [], cat = 'Все', limit = 40;
+  const photos = new Map();
+
+  async function rpc(name, body) {
+    const { url, anonKey } = window.PM_CLOUD;
+    const r = await fetch(`${url}/rest/v1/rpc/${name}`, {
+      method: 'POST', headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+
+  // фото грузим порциями и только для видимых карточек
+  let queue = [], timer;
+  const setPhoto = (el, src) => { el.innerHTML = `<img src="${esc(src)}" alt="">`; };
+  async function loadQueue() {
+    const batch = queue.splice(0, 12);
+    if (!batch.length) return;
+    try {
+      (await rpc('shop_photos', { ids: batch.map((el) => el.dataset.id) })).forEach((p) => photos.set(p.id, p.photo));
+      batch.forEach((el) => { if (photos.has(el.dataset.id)) setPhoto(el, photos.get(el.dataset.id)); });
+    } catch (e) { console.error(e); }
+    loadQueue();
+  }
+  const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    seen.unobserve(e.target);
+    queue.push(e.target);
+    clearTimeout(timer); timer = setTimeout(loadQueue, 80);
+  }), { rootMargin: '300px' });
+
+  function render() {
+    const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = items.filter((p) => (cat === 'Все' || p.category === cat) && words.every((w) => `${p.name} ${p.category}`.toLowerCase().includes(w)));
+    seen.disconnect(); queue = [];
+    grid.innerHTML = list.slice(0, limit).map((p) => `
+      <article class="card">
+        <div class="pic" data-id="${esc(p.id)}" data-photo="${p.has_photo ? 1 : ''}">${esc(p.name.charAt(0).toUpperCase())}</div>
+        <div class="body">
+          <div class="name">${esc(p.name)}</div>
+          <div class="price">${p.price > 0 ? `${Number(p.price).toLocaleString('ru-RU')} сом` : 'Цена по запросу'}</div>
+          <div class="stock ${p.in_stock ? '' : 'no'}">${p.in_stock ? '● В наличии' : '○ Нет в наличии'}</div>
+          <a class="btn ${p.in_stock ? '' : 'alt'}" target="_blank" rel="noopener" href="${wa(p.in_stock
+            ? `Здравствуйте! Хочу заказать: ${p.name}${p.price > 0 ? ` (${p.price} сом)` : ''}`
+            : `Здравствуйте! Сообщите, когда появится: ${p.name}`)}">${p.in_stock ? 'Заказать' : 'Сообщить мне'}</a>
+        </div>
+      </article>`).join('') || '<p class="msg">Ничего не нашли. Напишите нам в WhatsApp, подскажем.</p>';
+    if (list.length > limit) {
+      grid.insertAdjacentHTML('beforeend', `<button class="btn alt" id="more" style="grid-column:1/-1;border:0">Показать ещё (${list.length - limit})</button>`);
+      document.getElementById('more').onclick = () => { limit += 40; render(); };
+    }
+    grid.querySelectorAll('.pic[data-photo="1"]').forEach((el) => photos.has(el.dataset.id) ? setPhoto(el, photos.get(el.dataset.id)) : seen.observe(el));
+  }
+
+  q.addEventListener('input', () => { limit = 40; render(); });
+
+  rpc('shop_catalog').then((rows) => {
+    // сначала то, что в наличии и с фото
+    items = rows.sort((a, b) => (b.in_stock - a.in_stock) || (b.has_photo - a.has_photo) || a.name.localeCompare(b.name, 'ru'));
+    cats.innerHTML = ['Все', ...[...new Set(items.map((p) => p.category))].sort((a, b) => a.localeCompare(b, 'ru'))]
+      .map((c) => `<button type="button" class="${c === 'Все' ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    cats.querySelectorAll('button').forEach((b) => b.onclick = () => {
+      cat = b.dataset.c; limit = 40;
+      cats.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      render();
+    });
+    render();
+  }).catch(() => { grid.innerHTML = '<p class="msg">Не удалось загрузить товары. Обновите страницу или напишите нам в WhatsApp.</p>'; });
+})();
+</script>
+</body>
+</html>

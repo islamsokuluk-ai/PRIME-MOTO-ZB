@@ -59,6 +59,13 @@ const App = (() => {
     document.getElementById('addProductBtn')?.addEventListener('click', () => Products.openForm());
     document.querySelectorAll('#stockFilter .seg').forEach((b) => b.addEventListener('click', () => Products.setStock(b.dataset.stock)));
     document.getElementById('shareBuyBtn')?.addEventListener('click', () => Products.shareBuyList());
+    document.getElementById('shareShopBtn')?.addEventListener('click', async () => {
+      const url = new URL('shop.html', location.href).href;
+      try {
+        if (navigator.share) await navigator.share({ title: 'PRIME MOTO — каталог', url });
+        else { await navigator.clipboard.writeText(url); UI.toast('Ссылка скопирована', 'success'); }
+      } catch (e) { if (e.name !== 'AbortError') UI.toast(url, 'success', 8000); }
+    });
     document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.goto)));
     document.querySelectorAll('#statsRange .seg').forEach((seg) => seg.addEventListener('click', () => {
       document.querySelectorAll('#statsRange .seg').forEach((s) => s.classList.remove('active'));
