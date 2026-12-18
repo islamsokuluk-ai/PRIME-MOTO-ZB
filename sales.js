@@ -113,13 +113,74 @@ const Sales = (() => {
     await DB.remove(DB.STORES.sales, id);
   }
 
+  async function returnSale(id) {
+    const sale = await DB.get(DB.STORES.sales, id);
+    if (!sale || sale.type === 'return') return { status: 'not-found' };
+    const records = await all();
+    if (records.some((record) => record.returnOf === id)) return { status: 'already-returned' };
+    const product = await Products.byId(sale.productId);
+    if (!product) return { status: 'missing-product' };
+
+    const qty = Math.abs(safeNumber(sale.qty));
+    const returnId = DB.uid('return');
+    const reversal = {
+      ...sale,
+      id: DB.uid('sale'),
+      type: 'return',
+      returnId,
+      returnOf: id,
+      orderId: returnId,
+      qty: -qty,
+      revenue: -Math.abs(safeNumber(sale.revenue)),
+      profit: -safeNumber(sale.profit),
+      discountAmount: -Math.abs(safeNumber(sale.discountAmount)),
+      date: Date.now()
+    };
+
+    await Products.restock(sale.productId, qty, null, false);
+    try {
+      await DB.add(DB.STORES.sales, reversal);
+    } catch (error) {
+      try {
+        await Products.decrease(sale.productId, qty);
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], 'Не удалось сохранить возврат и восстановить остаток');
+      }
+      throw error;
+    }
+    return { status: 'returned' };
+  }
+
   function confirmRemove(id) {
     const run = async (restore, close) => {
       const sale = await DB.get(DB.STORES.sales, id);
       if (sale) {
+        if (sale.type === 'return') {
+          UI.toast('Запись о возврате сохранена в истории операций', 'error');
+          close();
+          return;
+        }
+        const records = await all();
+        if (records.some((record) => record.returnOf === id)) {
+          UI.toast('Сначала удалите связанную запись о возврате', 'error');
+          close();
+          return;
+        }
+        if (restore) {
+          const result = await returnSale(id);
+          const message = {
+            returned: 'Возврат сохранён, товар вернулся на склад',
+            'already-returned': 'Возврат по этой продаже уже зарегистрирован',
+            'missing-product': 'Нельзя вернуть товар: он удалён из каталога',
+            'not-found': 'Продажа не найдена'
+          }[result.status];
+          UI.toast(message, result.status === 'returned' ? 'success' : 'error');
+          close();
+          App.refresh();
+          return;
+        }
         await remove(id);
-        const back = restore && await Products.restock(sale.productId, safeNumber(sale.qty), null, false);
-        UI.toast(!restore ? 'Запись удалена' : back ? 'Товар вернулся на склад' : 'Запись удалена. Товара больше нет в каталоге', 'success');
+        UI.toast('Запись удалена', 'success');
       }
       close();
       App.refresh();
@@ -300,16 +361,17 @@ const Sales = (() => {
           const timestamp = toTimestamp(s.date);
           const discountAmount = Math.max(0, safeNumber(s.discountAmount));
           const discountLabel = discountAmount > 0 ? (s.discountType === 'percent' ? `−${safeNumber(s.discountValue)}%` : `−${UI.money(discountAmount)}`) : '';
-          const qty = Math.max(0, safeNumber(s.qty));
+          const isReturn = s.type === 'return';
+          const qty = Math.abs(safeNumber(s.qty));
           const price = Math.max(0, safeNumber(s.price));
           const revenue = safeNumber(s.revenue);
           const profit = safeNumber(s.profit);
           const id = typeof s.id === 'string' || typeof s.id === 'number' ? String(s.id) : '';
           return `<div class="history-item glass" data-id="${UI.esc(id)}">
-            <div class="hi-main"><div class="hi-name">${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}${payName(s.payment) ? ` · ${payName(s.payment)}` : ''}</div></div>
-            <div class="hi-side"><div class="hi-rev">${UI.money(revenue)}</div><div class="hi-profit accent">${profit >= 0 ? '+' : ''}${UI.money(profit)}</div></div>
-            ${id ? `<button type="button" class="hi-receipt" data-receipt="${UI.esc(id)}" title="Чек в WhatsApp">🧾</button>` : ''}
-            ${id ? `<button type="button" class="hi-del" data-del="${UI.esc(id)}" title="Удалить">✕</button>` : ''}
+            <div class="hi-main"><div class="hi-name">${isReturn ? '↩ Возврат · ' : ''}${UI.esc(name)}</div><div class="hi-meta">${timestamp ? UI.fmtTime(timestamp) : '--:--'} · ${UI.num(qty)} шт × ${UI.money(price)}${discountLabel ? `<span class="discount-badge">${UI.esc(discountLabel)}</span>` : ''}${payName(s.payment) ? ` · ${payName(s.payment)}` : ''}</div></div>
+            <div class="hi-side"><div class="hi-rev ${isReturn ? 'neg' : ''}">${UI.money(revenue)}</div><div class="hi-profit ${profit < 0 ? 'neg' : 'accent'}">${profit >= 0 ? '+' : ''}${UI.money(profit)}</div></div>
+            ${id && !isReturn ? `<button type="button" class="hi-receipt" data-receipt="${UI.esc(id)}" title="Чек в WhatsApp">🧾</button>` : ''}
+            ${id && !isReturn ? `<button type="button" class="hi-del" data-del="${UI.esc(id)}" title="Удалить">✕</button>` : ''}
           </div>`;
         }).join('')}</div>`;
       }).join('');
@@ -334,5 +396,5 @@ const Sales = (() => {
     }
   }
 
-  return { all, cache, createOrder, payName, sendText, remove, inRange, openSell, renderHistory, toTimestamp };
+  return { all, cache, createOrder, payName, sendText, remove, returnSale, inRange, openSell, renderHistory, toTimestamp };
 })();

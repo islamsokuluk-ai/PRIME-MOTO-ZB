@@ -165,9 +165,12 @@
 
         <div class="segmented glass" id="statsRange">
           <button class="seg active" data-range="today">Сегодня</button>
+          <button class="seg" data-range="yesterday">Вчера</button>
           <button class="seg" data-range="week">Неделя</button>
           <button class="seg" data-range="month">Месяц</button>
-          <button class="seg" data-range="all">Всё</button>
+          <button class="seg" data-range="year">Год</button>
+          <button class="seg" data-range="custom">Период</button>
+          <button class="seg" data-range="all">Всё время</button>
         </div>
 
         <div class="stats-grid" id="statsGrid"><!-- injected --></div>
@@ -303,6 +306,7 @@
   <script src="cloud-config.js"></script>
   <script src="finance.js"></script>
   <script src="cloud.js"></script>
+  <script src="stats-engine.js"></script>
   <script src="stats.js"></script>
   <script src="search.js"></script>
   <script src="backup.js"></script>

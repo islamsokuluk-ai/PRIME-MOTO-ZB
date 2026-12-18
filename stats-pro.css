@@ -1,18 +1,57 @@
-/* PRIME MOTO CRM — стили расширенной статистики */
-.sp-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 14px; }
-.sp-period input { flex: 1; min-width: 120px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 10px; font: 14px var(--font); color-scheme: dark; }
+/* PRIME MOTO CRM — расширенная аналитика */
+#statsRange { overflow-x: auto; scrollbar-width: thin; }
+#statsRange .seg { flex: 0 0 auto; white-space: nowrap; padding-inline: 12px; }
+.sp-period { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 8px; }
+.sp-period label { display: grid; gap: 4px; color: var(--text-dim); font-size: 11px; }
+.sp-period input { min-width: 130px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 10px; font: 14px var(--font); color-scheme: dark; }
 [data-theme="light"] .sp-period input { color-scheme: light; }
-.sp-seg { margin-bottom: 12px; }
-.sp-seg .seg { padding: 8px 4px; font-size: 12px; }
+.sp-period button { min-height: 40px; }
+.sp-source { min-height: 18px; font-size: 11px; margin: 0 4px 12px; }
 .sp-sub { font-size: 12px; color: var(--text-dim); margin: 0 0 12px; }
-.sp-delta { font-size: 11px; margin-top: 4px; color: var(--text-dim); }
+.sp-card { min-width: 0; overflow-wrap: anywhere; }
+.sp-delta { font-size: 10px; margin-top: 5px; color: var(--text-dim); }
 .sp-delta.up { color: var(--accent); }
 .sp-delta.down { color: var(--danger); }
-.sp-info { font-size: 13px; margin-top: 10px; min-height: 18px; color: var(--text-dim); }
-.sp-info b { color: var(--text); }
-.sp-mini { height: 110px; }
-.sp-mini .bar { max-width: 18px; }
-.bar.sp-top { background: linear-gradient(180deg, #ffd54a, #ffb020); }
-.bar-col[data-i] { cursor: pointer; }
-.bar-col.sel .bar { filter: brightness(1.35); }
-#spRoot .fin-table { min-width: 520px; }
+.sp-chart-wrap { width: 100%; overflow-x: auto; }
+.sp-chart { width: 100%; min-width: 480px; height: auto; overflow: visible; }
+.sp-gridline { stroke: var(--border); stroke-width: 1; }
+.sp-axis { fill: var(--text-dim); font: 10px var(--font); }
+.sp-point { cursor: pointer; transition: r .15s ease; }
+.sp-point:hover { r: 6; }
+.sp-legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 8px; font-size: 11px; color: var(--text-dim); }
+.sp-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sp-legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--series); }
+.sp-controls { display: flex; gap: 8px; margin-bottom: 12px; }
+.sp-controls .active { background: var(--accent); color: #000; border-color: var(--accent); }
+.sp-info { font-size: 12px; margin-top: 10px; color: var(--text-dim); }
+.sp-footnote { color: var(--text-dim); font-size: 11px; margin-top: 8px; }
+.sp-heading { margin: 18px 0 8px; font-size: 13px; }
+.sp-heading:first-of-type { margin-top: 0; }
+.sp-stock-alert { padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; color: var(--warn); background: rgba(255, 176, 32, .1); font-size: 12px; }
+.sp-stock-alert.ok { color: var(--accent); background: var(--accent-soft); }
+.sp-period + .sp-source + #spRoot .fin-table { min-width: 640px; }
+
+@media (max-width: 480px) {
+  .sp-period { align-items: stretch; }
+  .sp-period label { flex: 1 1 42%; }
+  .sp-period input { width: 100%; min-width: 0; }
+  .sp-period button { flex: 1 1 40%; }
+  .sp-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sp-card { padding: 12px 8px; }
+  .sp-card .stat-value { font-size: 16px; }
+  .sp-card .stat-icon { font-size: 20px; }
+}
+
+@media print {
+  body.stats-print, body.stats-print .app, body.stats-print .views {
+    display: block !important; height: auto !important; max-height: none !important;
+    overflow: visible !important; color: #111 !important; background: #fff !important;
+  }
+  body.stats-print .topbar, body.stats-print .tabbar, body.stats-print .sp-period,
+  body.stats-print .sp-source, body.stats-print #statsRange, body.stats-print #statsGrid,
+  body.stats-print #view-dashboard, body.stats-print #view-products, body.stats-print #view-history,
+  body.stats-print #view-finance, body.stats-print #view-settings { display: none !important; }
+  body.stats-print #view-stats { display: block !important; position: static !important; overflow: visible !important; }
+  body.stats-print .panel, body.stats-print .stat-card { break-inside: avoid; background: #fff !important; color: #111 !important; }
+  body.stats-print .sp-chart { min-width: 0; }
+}

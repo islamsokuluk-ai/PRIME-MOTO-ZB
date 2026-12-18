@@ -6,13 +6,12 @@ const Stats = (() => {
 
   /* ---- Агрегаты по массиву продаж ---- */
   function aggregate(sales) {
-    const count = new Set(sales.map((s) => s.orderId || s.id)).size;
-    return sales.reduce((acc, s) => {
-      acc.revenue += s.revenue;
-      acc.profit += s.profit;
-      acc.units += s.qty;
-      return acc;
-    }, { revenue: 0, profit: 0, count, units: 0 });
+    const result = StatsEngine.summarize(sales, []);
+    return {
+      revenue: result.revenue, profit: result.grossProfit,
+      units: result.units, count: result.orderCount,
+      returns: result.returnCount, cogs: result.cogs
+    };
   }
 
   /* ---- Стоимость склада ---- */
@@ -37,9 +36,9 @@ const Stats = (() => {
       const m = map[s.productId] = map[s.productId] || {
         id: s.productId, name: s.productName, units: 0, revenue: 0, profit: 0
       };
-      m.units += s.qty;
-      m.revenue += s.revenue;
-      m.profit += s.profit;
+      m.units += Number(s.qty) || 0;
+      m.revenue += Number(s.revenue) || 0;
+      m.profit += Number(s.profit) || 0;
     });
     return Object.values(map).sort((a, b) => b.units - a.units).slice(0, limit);
   }
