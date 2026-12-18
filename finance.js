@@ -82,10 +82,11 @@ const Finance = (() => {
     const purchases = purchList.reduce((a, e) => a + e.amount, 0);
 
     const gross = revenue - cogs;
-    const orders = new Set(S.map((s) => s.orderId || s.id)).size;
+    const orders = new Set(S.filter((s) => s.type !== 'return' && s.isReturn !== true).map((s) => s.orderId || s.id)).size;
+    const returns = new Set(S.filter((s) => s.type === 'return' || s.isReturn === true).map((s) => s.returnId || s.id)).size;
     const net = gross - opex;
     return {
-      range, count: orders, units, revenue, cogs, gross, discounts,
+      range, count: orders, returns, units, revenue, cogs, gross, discounts,
       opex, opexByCat, net, purchases,
       cash: revenue - purchases - opex,
       marginPct: revenue ? Math.round((gross / revenue) * 100) : 0,
