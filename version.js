@@ -1,5 +1,5 @@
 /* PRIME MOTO CRM — версия приложения */
-const APP_VERSION = '1.9.0';
+const APP_VERSION = PRIME_MOTO_VERSION;
 
 /* Расширенная статистика: подключается сама, правка index.html не нужна */
 (() => {

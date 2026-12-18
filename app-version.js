@@ -1,0 +1,1 @@
+var PRIME_MOTO_VERSION = '2.0.0';

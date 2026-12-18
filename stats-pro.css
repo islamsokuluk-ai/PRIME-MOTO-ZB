@@ -29,6 +29,10 @@
 .sp-heading:first-of-type { margin-top: 0; }
 .sp-stock-alert { padding: 10px 12px; margin-bottom: 10px; border-radius: 12px; color: var(--warn); background: rgba(255, 176, 32, .1); font-size: 12px; }
 .sp-stock-alert.ok { color: var(--accent); background: var(--accent-soft); }
+.sp-abc { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; }
+.sp-abc-A { color: var(--accent); background: var(--accent-soft); }
+.sp-abc-B { color: var(--warn); background: rgba(255, 176, 32, .12); }
+.sp-abc-C { color: var(--text-dim); background: var(--surface-2); }
 .sp-period + .sp-source + #spRoot .fin-table { min-width: 640px; }
 
 @media (max-width: 480px) {

@@ -5,6 +5,7 @@ const App = (() => {
   let currentView = 'dashboard';
   let deferredPrompt = null;
   let renderToken = 0;
+  let reloadAfterUpdate = false;
 
   const subtitles = { dashboard:'Панель управления', products:'Каталог товаров', history:'История продаж', stats:'Аналитика', settings:'Ещё', finance:'Финансы' };
 
@@ -87,9 +88,43 @@ const App = (() => {
 
   function registerSW() {
     if ('serviceWorker' in navigator) {
+      const banner = document.getElementById('updateBanner');
+      const showUpdate = () => banner?.classList.remove('hidden');
       window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
-        .then((reg) => { reg.update?.(); console.log('[PWA] Service Worker зарегистрирован'); })
-        .catch((err) => console.warn('[PWA] Ошибка SW:', err)));
+        .then((reg) => {
+          if (reg.waiting) showUpdate();
+          reg.addEventListener('updatefound', () => {
+            const worker = reg.installing;
+            worker?.addEventListener('statechange', () => {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+            });
+          });
+          reg.update().catch((err) => console.warn('[PWA] Не удалось проверить обновление:', err));
+        })
+        .catch((err) => console.warn('[PWA] Ошибка Service Worker:', err)));
+
+      document.getElementById('updateAccept')?.addEventListener('click', async () => {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (!reg?.waiting) {
+            banner?.classList.add('hidden');
+            return;
+          }
+          reloadAfterUpdate = true;
+          reg.waiting.postMessage('SKIP_WAITING');
+        } catch (error) {
+          reloadAfterUpdate = false;
+          console.error('[PWA] Не удалось установить обновление:', error);
+          UI.toast('Не удалось установить обновление. Перезагрузите страницу.', 'error');
+        }
+      });
+      document.getElementById('updateDismiss')?.addEventListener('click', () => banner?.classList.add('hidden'));
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloadAfterUpdate) {
+          reloadAfterUpdate = false;
+          window.location.reload();
+        }
+      });
     }
   }
 

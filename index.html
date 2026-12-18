@@ -50,6 +50,17 @@
     </div>
   </div>
 
+  <div id="updateBanner" class="update-banner hidden" role="status" aria-live="polite">
+    <div class="install-text">
+      <strong>Доступно обновление PRIME MOTO</strong>
+      <span>Установите его, чтобы пользоваться последней версией.</span>
+    </div>
+    <div class="install-actions">
+      <button id="updateDismiss" class="btn-ghost small" type="button">Позже</button>
+      <button id="updateAccept" class="btn-primary small" type="button">Обновить</button>
+    </div>
+  </div>
+
   <!-- ================= APP SHELL ================= -->
   <div id="app" class="app hidden">
 
@@ -298,6 +309,7 @@
   <div id="toastRoot" class="toast-root"></div>
 
   <!-- ================= SCRIPTS ================= -->
+  <script src="app-version.js"></script>
   <script src="version.js"></script>
   <script src="db.js"></script>
   <script src="ui.js"></script>

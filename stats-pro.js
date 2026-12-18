@@ -2,7 +2,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const engine = window.StatsEngine;
-  const state = { range: 'today', custom: null, group: 'day', buckets: [], summary: null, previous: null, products: [] };
+  const state = { range: 'today', custom: null, group: 'day', buckets: [], summary: null, previous: null, products: [], inventory: null };
   const fmtLocalDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const localDate = (timestamp) => new Date(timestamp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const periodLabel = (from, to) => `${localDate(from)} — ${localDate(to - 1)}`;
@@ -149,8 +149,11 @@
       ['Период', 'Выручка', 'Валовая прибыль', 'Расходы и закупки', 'Чеков', 'Возвратов'],
       ...state.buckets.map((row) => [row.label, row.revenue, row.profit, row.expenses + row.purchases, row.orderCount, row.returnCount]),
       [],
-      ['Товар', 'Продано', 'Возвращено', 'Остаток', 'Минимальный остаток', 'Выручка', 'Прибыль', 'Стоимость запаса'],
-      ...state.products.map((product) => [product.name, product.soldUnits, product.returnedUnits, product.stock, product.minQty, product.revenue, product.profit, product.stockValue])
+      ['Товар', 'Продано', 'Возвращено', 'Остаток', 'Минимальный остаток', 'Выручка', 'Прибыль', 'Стоимость запаса', 'Класс ABC', 'Продажи в день (30 дн.)', 'Запаса хватит (дни)', 'Рекомендуемая закупка'],
+      ...state.products.map((product) => {
+        const insight = state.inventory.abc.find((row) => row.id === product.id);
+        return [product.name, product.soldUnits, product.returnedUnits, product.stock, product.minQty, product.revenue, product.profit, product.stockValue, insight?.abc || 'C', insight?.dailySales || 0, insight?.daysOfStock ?? '', insight?.recommendedPurchase || 0];
+      })
     ];
     const content = '\ufeff' + rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
@@ -169,6 +172,8 @@
     state.buckets = engine.buckets(state.sales, state.expenses, state.period.from, state.period.to, selected);
     const stockValue = productData.products.reduce((sum, product) => sum + product.stockValue, 0);
     const lowStock = productData.lowStock;
+    const now = Date.now();
+    state.inventory = engine.inventoryInsights(state.allSales, state.allProducts, now - 30 * 864e5, now, 14);
     const purchases = state.expenses.filter((expense) => expense.kind === 'purchase').reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
     state.summary.purchases = purchases;
     state.summary.cashOutflow = state.summary.opex + purchases;
@@ -185,6 +190,8 @@
       `<section class="panel glass"><div class="panel-head"><h3>Выручка, прибыль и расходы</h3><span class="muted">${selected === 'day' ? 'Дневные периоды' : selected === 'week' ? 'Недельные периоды' : 'Месячные периоды'}</span></div><div class="sp-controls">${groupingOptions.map(([value, label]) => `<button type="button" class="btn-ghost small ${value === selected ? 'active' : ''}" data-sp="group" data-value="${value}">${label}</button>`).join('')}</div>${renderChart(chartRows)}<div class="sp-info" id="spInfo">${last ? `${UI.esc(last.label)} · выручка ${UI.money(last.revenue)}, прибыль ${UI.money(last.profit)}, расходы и закупки ${UI.money(last.expenses)}` : ''}</div><p class="sp-footnote">Денежный отток включает операционные расходы и закупки. Закупки не вычитаются из прибыли повторно: себестоимость учитывается при продаже.</p></section>` +
       `<section class="panel glass"><div class="panel-head"><h3>Динамика продаж по периодам</h3><span class="muted">последние 31 период</span></div>${table(state.buckets.slice(-31).reverse(), [{ label: 'Период', render: (row) => UI.esc(row.label) }, { label: 'Выручка', render: (row) => UI.money(row.revenue) }, { label: 'Валовая прибыль', render: (row) => UI.money(row.profit) }, { label: 'Расходы + закупки', render: (row) => UI.money(row.expenses + row.purchases) }, { label: 'Продаж', render: (row) => UI.num(row.orderCount) }, { label: 'Возвратов', render: (row) => UI.num(row.returnCount) }], 'Нет данных за период')}</section>` +
       `<section class="panel glass"><div class="panel-head"><h3>Товарная аналитика</h3><span class="muted">за выбранный период</span></div><h4 class="sp-heading">Лидеры продаж</h4>${renderProductTable(productData.topByUnits, 'revenue', 'Продаж за период нет')}<h4 class="sp-heading">Самые прибыльные</h4>${renderProductTable(productData.topByProfit, 'profit', 'Нет данных о прибыли')}<h4 class="sp-heading">Не продавались при наличии остатка</h4>${table(productData.notSold.slice(0, 10), [{ label: 'Товар', render: (row) => UI.esc(row.name) }, { label: 'Остаток', render: (row) => `${UI.num(row.stock)} шт` }, { label: 'Стоимость остатка', render: (row) => UI.money(row.stockValue) }], 'Все товары с остатком продавались за этот период')}</section>` +
+      `<section class="panel glass"><div class="panel-head"><h3>ABC-анализ ассортимента</h3><span class="muted">выручка за выбранный период</span></div><p class="sp-footnote">A — товары, формирующие примерно первые 80% выручки; B — следующие 15%; C — оставшаяся часть. Классы помогают расставить приоритеты, но не учитывают сезонность.</p>${table(state.inventory.abc.slice(0, 15), [{ label: 'Класс', render: (row) => `<strong class="sp-abc sp-abc-${row.abc}">${row.abc}</strong>` }, { label: 'Товар', render: (row) => UI.esc(row.name) }, { label: 'Выручка', render: (row) => UI.money(row.revenue) }, { label: 'Доля', render: (row) => `${(row.revenueShare * 100).toFixed(1)}%` }, { label: 'Накопительно', render: (row) => `${(row.cumulativeRevenueShare * 100).toFixed(1)}%` }], 'Нет товаров для анализа')}</section>` +
+      `<section class="panel glass"><div class="panel-head"><h3>Прогноз закупки</h3><span class="muted">спрос за 30 дней · целевой запас 14 дней</span></div><p class="sp-footnote">Расчёт использует чистые продажи за последние 30 дней и текущий остаток. Это ориентир без учёта сезонности, поставок в пути и краткосрочных всплесков спроса.</p>${table(state.inventory.replenishment.slice(0, 20), [{ label: 'Товар', render: (row) => UI.esc(row.name) }, { label: 'Продано в день', render: (row) => `${row.dailySales.toFixed(2)} шт` }, { label: 'Остаток', render: (row) => `${UI.num(row.stock)} шт` }, { label: 'Хватит примерно', render: (row) => `${row.daysOfStock.toFixed(1)} дн.` }, { label: 'Купить', render: (row) => `<strong>${UI.num(row.recommendedPurchase)} шт</strong>` }], 'За последние 30 дней нет спроса, требующего пополнения')}</section>` +
       `<section class="panel glass"><div class="panel-head"><h3>Склад</h3><span class="muted">Стоимость по закупочной цене: ${UI.money(stockValue)}</span></div><div class="sp-stock-alert ${lowStock.length ? '' : 'ok'}">${lowStock.length ? `Критически низкий остаток: ${UI.num(lowStock.length)} товаров (остаток ≤ установленного минимума)` : 'Критически низких остатков нет'}</div>${table(stockRows.slice(0, 20), [{ label: 'Товар', render: (row) => UI.esc(row.name) }, { label: 'Остаток / минимум', render: (row) => `${UI.num(row.stock)} / ${UI.num(row.minQty)} шт` }, { label: 'Продано за период', render: (row) => `${UI.num(row.soldUnits)} шт` }, { label: 'Стоимость запаса', render: (row) => UI.money(row.stockValue) }, { label: 'Статус', render: (row) => row.stock <= row.minQty ? 'Низкий запас' : 'В наличии', className: (row) => row.stock <= row.minQty ? 'neg' : '' }], 'Товаров на складе нет')}</section>`;
     $('spRoot').innerHTML = markup;
     document.querySelectorAll('#statsGrid, #statsChart, #statsTop').forEach((element) => {
@@ -220,6 +227,7 @@
     state.period = engine.period(range, Date.now(), state.custom, earliest);
     const filter = (items, period) => items.filter((item) => item.date >= period.from && item.date < period.to);
     state.sales = filter(products, state.period);
+    state.allSales = products;
     state.expenses = filter(expenses, state.period);
     state.allProducts = allProducts;
     state.summary = engine.summarize(state.sales, state.expenses);

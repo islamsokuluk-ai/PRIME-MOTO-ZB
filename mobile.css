@@ -33,6 +33,7 @@
   .stats-grid { grid-template-columns: repeat(3, 1fr); }
   .products-grid { grid-template-columns: repeat(3, 1fr); }
   .install-banner { max-width: 420px; left: auto; right: 24px; }
+  .update-banner { max-width: 520px; left: 50%; right: auto; width: calc(100% - 48px); transform: translateX(-50%); }
 }
 
 /* ---- Ландшафтная ориентация телефона ---- */

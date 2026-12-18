@@ -113,6 +113,44 @@
     };
   }
 
+  function inventoryInsights(sales, products, from, to, targetDays = 14) {
+    const days = Math.max(1, (to - from) / DAY);
+    const performance = productPerformance(
+      (sales || []).filter((sale) => {
+        const date = timestamp(sale?.date);
+        return date >= from && date < to;
+      }),
+      products
+    ).products.sort((a, b) => Math.max(0, b.revenue) - Math.max(0, a.revenue) || a.name.localeCompare(b.name));
+    const totalRevenue = performance.reduce((total, product) => total + Math.max(0, product.revenue), 0);
+    let cumulativeRevenue = 0;
+    const rows = performance.map((product) => {
+      const revenue = Math.max(0, product.revenue);
+      const cumulativeBefore = totalRevenue ? cumulativeRevenue / totalRevenue : 0;
+      cumulativeRevenue += revenue;
+      const share = totalRevenue ? revenue / totalRevenue : 0;
+      const cumulativeShare = totalRevenue ? cumulativeRevenue / totalRevenue : 0;
+      const netUnits = Math.max(0, product.soldUnits - product.returnedUnits);
+      const dailySales = netUnits / days;
+      return {
+        ...product,
+        revenueShare: share,
+        cumulativeRevenueShare: cumulativeShare,
+        abc: !totalRevenue ? 'C' : cumulativeBefore < 0.8 ? 'A' : cumulativeBefore < 0.95 ? 'B' : 'C',
+        dailySales,
+        daysOfStock: dailySales > 0 ? product.stock / dailySales : null,
+        recommendedPurchase: dailySales > 0 ? Math.max(0, Math.ceil(targetDays * dailySales - product.stock)) : 0
+      };
+    });
+    return {
+      days,
+      targetDays,
+      abc: rows,
+      replenishment: rows.filter((product) => product.recommendedPurchase > 0)
+        .sort((a, b) => a.daysOfStock - b.daysOfStock || b.dailySales - a.dailySales)
+    };
+  }
+
   function bucketStart(timestampValue, grouping) {
     const date = new Date(timestampValue);
     if (grouping === 'week') {
@@ -164,5 +202,5 @@
     }));
   }
 
-  window.StatsEngine = Object.freeze({ isReturn, summarize, period, productPerformance, buckets });
+  window.StatsEngine = Object.freeze({ isReturn, summarize, period, productPerformance, inventoryInsights, buckets });
 })();

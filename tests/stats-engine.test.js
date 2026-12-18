@@ -63,3 +63,24 @@ test('calendar periods use local day boundaries and comparable periods', () => {
   assert.equal(result.days, 1);
 });
 
+test('inventory insights classify revenue and calculate replenishment after returns', () => {
+  const from = 1000;
+  const to = from + 30 * 864e5;
+  const result = StatsEngine.inventoryInsights([
+    { id: 'a-sale', productId: 'a', productName: 'A', date: from + 100, qty: 30, revenue: 3700, profit: 1000 },
+    { id: 'b-sale', productId: 'b', productName: 'B', date: from + 200, qty: 10, revenue: 1000, profit: 500 },
+    { id: 'b-return', productId: 'b', productName: 'B', type: 'return', date: from + 300, qty: -1, revenue: -100, profit: -50 }
+  ], [
+    { id: 'c', name: 'C', qty: 0 },
+    { id: 'b', name: 'B', qty: 2 },
+    { id: 'a', name: 'A', qty: 2 }
+  ], from, to, 14);
+
+  assert.deepEqual(result.abc.map((row) => row.abc), ['A', 'B', 'C']);
+  assert.equal(result.replenishment[0].id, 'a');
+  assert.equal(result.replenishment[0].daysOfStock, 2);
+  assert.equal(result.replenishment[0].recommendedPurchase, 12);
+  assert.equal(result.replenishment.find((row) => row.id === 'b').dailySales, 0.3);
+  assert.equal(result.replenishment.find((row) => row.id === 'b').recommendedPurchase, 3);
+});
+
