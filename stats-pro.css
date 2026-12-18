@@ -1,0 +1,18 @@
+/* PRIME MOTO CRM — стили расширенной статистики */
+.sp-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 14px; }
+.sp-period input { flex: 1; min-width: 120px; height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 10px; font: 14px var(--font); color-scheme: dark; }
+[data-theme="light"] .sp-period input { color-scheme: light; }
+.sp-seg { margin-bottom: 12px; }
+.sp-seg .seg { padding: 8px 4px; font-size: 12px; }
+.sp-sub { font-size: 12px; color: var(--text-dim); margin: 0 0 12px; }
+.sp-delta { font-size: 11px; margin-top: 4px; color: var(--text-dim); }
+.sp-delta.up { color: var(--accent); }
+.sp-delta.down { color: var(--danger); }
+.sp-info { font-size: 13px; margin-top: 10px; min-height: 18px; color: var(--text-dim); }
+.sp-info b { color: var(--text); }
+.sp-mini { height: 110px; }
+.sp-mini .bar { max-width: 18px; }
+.bar.sp-top { background: linear-gradient(180deg, #ffd54a, #ffb020); }
+.bar-col[data-i] { cursor: pointer; }
+.bar-col.sel .bar { filter: brightness(1.35); }
+#spRoot .fin-table { min-width: 520px; }
