@@ -3,7 +3,7 @@ importScripts('./app-version.js');
 const VERSION = `prime-moto-v${PRIME_MOTO_VERSION}`;
 const CACHE_STATIC = `${VERSION}-static`;
 
-const SHELL = ['./','./index.html','./manifest.json','./favicon.png','./style.css','./mobile.css','./animations.css','./stats-pro.css','./app.js','./app-version.js','./version.js','./db.js','./finance.js','./cloud.js','./cloud-config.js','./products.js','./sales.js','./stats-engine.js','./stats.js','./stats-pro.js','./backup.js','./ui.js','./search.js','./settings.js','./icon-192.png','./icon-512.png'];
+const SHELL = ['./','./index.html','./manifest.json','./favicon.png','./style.css','./mobile.css','./animations.css','./stats-pro.css','./app.js','./app-version.js','./version.js','./db.js','./finance.js','./cloud.js','./cloud-config.js','./products.js','./sales.js','./inventory.js','./suppliers.js','./customers.js','./assistant.js','./stats-engine.js','./stats.js','./stats-pro.js','./backup.js','./ui.js','./search.js','./settings.js','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_STATIC).then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url)))));

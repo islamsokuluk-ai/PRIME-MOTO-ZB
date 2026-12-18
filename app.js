@@ -7,13 +7,17 @@ const App = (() => {
   let renderToken = 0;
   let reloadAfterUpdate = false;
 
-  const subtitles = { dashboard:'Панель управления', products:'Каталог товаров', history:'История продаж', stats:'Аналитика', settings:'Ещё', finance:'Финансы' };
+  const subtitles = {
+    dashboard:'Панель управления', products:'Каталог товаров', history:'История продаж',
+    stats:'Аналитика', settings:'Ещё', finance:'Финансы', suppliers:'Закупки',
+    customers:'Клиенты', inventory:'Склад', assistant:'Помощник'
+  };
 
   function navigate(view) {
     if (!view) return;
     currentView = view;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === view));
-    const tabView = ['finance','stats'].includes(view) ? 'settings' : view;
+    const tabView = ['finance','stats','suppliers','customers','inventory','assistant'].includes(view) ? 'settings' : view;
     document.querySelectorAll('.tab[data-view]').forEach((t) => t.classList.toggle('active', t.dataset.view === tabView));
     const sub = document.getElementById('topbarSubtitle');
     if (sub) sub.textContent = subtitles[view] || '';
@@ -32,6 +36,10 @@ const App = (() => {
         case 'history': await Sales.renderHistory(document.getElementById('historySearch')?.value || '', document.getElementById('historyFilter')?.value || 'all'); break;
         case 'finance': await Finance.render(); break;
         case 'stats': { const active = document.querySelector('#statsRange .seg.active'); await Stats.renderStats(active?.dataset.range || 'today'); break; }
+        case 'suppliers': await Suppliers.render(); break;
+        case 'customers': await Customers.render(document.getElementById('customerSearch')?.value || ''); break;
+        case 'inventory': await Inventory.render(); break;
+        case 'assistant': Assistant.bind(); break;
       }
       if (token === renderToken) await checkLowStock();
     } catch (error) {
@@ -150,6 +158,9 @@ const App = (() => {
     await step('настройки', () => Settings.init());
     await step('поиск', () => Search.init());
     await step('финансы', () => Finance.init());
+    await step('закупки', () => Suppliers.init());
+    await step('клиенты', () => Customers.init());
+    await step('склад', () => Inventory.init());
     await render('dashboard');
     hideSplash();
     setTimeout(() => Backup.remind(), 4000);

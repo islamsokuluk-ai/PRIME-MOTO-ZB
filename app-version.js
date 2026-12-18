@@ -1,1 +1,1 @@
-var PRIME_MOTO_VERSION = '2.0.0';
+var PRIME_MOTO_VERSION = '2.1.0';

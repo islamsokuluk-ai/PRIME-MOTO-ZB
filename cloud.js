@@ -132,13 +132,19 @@ const Cloud = (() => {
 
   /* ---------- Локальные данные как набор записей ---------- */
   async function snapshot() {
-    const [products, sales, expenses] = await Promise.all([
-      DB.getAll(DB.STORES.products), DB.getAll(DB.STORES.sales), Finance.all()
+    const [products, sales, expenses, movements, suppliers, purchaseOrders, customers] = await Promise.all([
+      DB.getAll(DB.STORES.products), DB.getAll(DB.STORES.sales), Finance.all(),
+      DB.getAll(DB.STORES.movements), DB.getAll(DB.STORES.suppliers),
+      DB.getAll(DB.STORES.purchaseOrders), DB.getAll(DB.STORES.customers)
     ]);
     const m = new Map();
     products.forEach((d) => m.set('product:' + d.id, { kind: 'product', id: d.id, data: d }));
     sales.forEach((d) => m.set('sale:' + d.id, { kind: 'sale', id: d.id, data: d }));
     expenses.forEach((d) => m.set('expense:' + d.id, { kind: 'expense', id: d.id, data: d }));
+    movements.forEach((d) => m.set('movement:' + d.id, { kind: 'movement', id: d.id, data: d }));
+    suppliers.forEach((d) => m.set('supplier:' + d.id, { kind: 'supplier', id: d.id, data: d }));
+    purchaseOrders.forEach((d) => m.set('purchase_order:' + d.id, { kind: 'purchase_order', id: d.id, data: d }));
+    customers.forEach((d) => m.set('customer:' + d.id, { kind: 'customer', id: d.id, data: d }));
     return m;
   }
 
@@ -173,7 +179,15 @@ const Cloud = (() => {
           else if (i >= 0) list[i] = r.data; else list.push(r.data);
           await DB.put(DB.STORES.settings, { key: 'expenses', value: list });
         } else {
-          const store = r.kind === 'product' ? DB.STORES.products : DB.STORES.sales;
+          const store = {
+            product: DB.STORES.products,
+            sale: DB.STORES.sales,
+            movement: DB.STORES.movements,
+            supplier: DB.STORES.suppliers,
+            purchase_order: DB.STORES.purchaseOrders,
+            customer: DB.STORES.customers
+          }[r.kind];
+          if (!store) continue;
           if (r.deleted) await DB.remove(store, r.id); else await DB.put(store, r.data);
         }
       } finally { applying = false; }

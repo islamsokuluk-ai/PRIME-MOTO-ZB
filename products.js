@@ -39,6 +39,11 @@ const Products = (() => {
   /* ---- Сохранение товара ---- */
   async function save(data, id = null, opts = {}) {
     const now = Date.now();
+    for (const key of ['cost', 'price', 'qty', 'minQty']) {
+      data[key] = Number(data[key]) || 0;
+      if (!Number.isFinite(data[key]) || data[key] < 0) throw new Error('Цена и остаток не могут быть отрицательными');
+    }
+    if (!String(data.name || '').trim()) throw new Error('Введите название товара');
     if (id) {
       const existing = await byId(id);
       const updated = { ...existing, ...data, id, updatedAt: now };
@@ -74,12 +79,20 @@ const Products = (() => {
   async function restock(id, addQty, newCost = null, record = true) {
     const p = await byId(id);
     if (!p) return;
-    p.qty = (Number(p.qty) || 0) + (Number(addQty) || 0);
+    const quantity = Number(addQty) || 0;
+    p.qty = (Number(p.qty) || 0) + quantity;
     if (newCost !== null && newCost !== '' && !isNaN(newCost)) {
       p.cost = Number(newCost);
     }
     p.updatedAt = Date.now();
     await DB.put(DB.STORES.products, p);
+    if (DB.STORES.movements) {
+      await DB.add(DB.STORES.movements, {
+        id: DB.uid('mov'), productId: p.id, productName: p.name,
+        type: 'purchase', quantity, cost: p.cost,
+        date: Date.now()
+      });
+    }
     if (record) await Finance.recordPurchase(p, addQty, p.cost);
     return p;
   }

@@ -4,10 +4,17 @@
 const Backup = (() => {
   async function exportJSON() {
     try {
-      const [products, sales, settings] = await Promise.all([
-        DB.getAll(DB.STORES.products), DB.getAll(DB.STORES.sales), DB.getAll(DB.STORES.settings)
+      const [products, sales, settings, movements, suppliers, purchaseOrders, customers] = await Promise.all([
+        DB.getAll(DB.STORES.products), DB.getAll(DB.STORES.sales), DB.getAll(DB.STORES.settings),
+        DB.getAll(DB.STORES.movements), DB.getAll(DB.STORES.suppliers),
+        DB.getAll(DB.STORES.purchaseOrders), DB.getAll(DB.STORES.customers)
       ]);
-      const payload = { app:'PRIME_MOTO_CRM', version:APP_VERSION, exportedAt:new Date().toISOString(), products:Array.isArray(products)?products:[], sales:Array.isArray(sales)?sales:[], settings:Array.isArray(settings)?settings:[] };
+      const payload = {
+        app:'PRIME_MOTO_CRM', version:APP_VERSION, exportedAt:new Date().toISOString(),
+        products:Array.isArray(products)?products:[], sales:Array.isArray(sales)?sales:[], settings:Array.isArray(settings)?settings:[],
+        movements:Array.isArray(movements)?movements:[], suppliers:Array.isArray(suppliers)?suppliers:[],
+        purchaseOrders:Array.isArray(purchaseOrders)?purchaseOrders:[], customers:Array.isArray(customers)?customers:[]
+      };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -59,6 +66,15 @@ const Backup = (() => {
         const seen = new Set(list.map((e) => e.id));
         await DB.put(DB.STORES.settings, { key: 'expenses', value: [...list, ...st.value.filter((e) => e && !seen.has(e.id))] });
       } else if (!old) await DB.put(DB.STORES.settings, st);
+    }
+    for (const [storeName, listName] of [
+      ['movements', 'movements'], ['suppliers', 'suppliers'],
+      ['purchaseOrders', 'purchaseOrders'], ['customers', 'customers']
+    ]) {
+      const incoming = valid(data[listName]);
+      const store = DB.STORES[storeName];
+      const existing = new Set((await DB.getAll(store)).map((row) => row.id));
+      for (const row of incoming) if (!existing.has(row.id)) await DB.put(store, row);
     }
     return { products, sales };
   }

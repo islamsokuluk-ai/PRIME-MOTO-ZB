@@ -116,15 +116,25 @@ const Stats = (() => {
     // Нужно докупить
     const lowPanel = document.getElementById('lowPanel');
     if (lowPanel) {
-      lowPanel.classList.toggle('hidden', !low.length);
-      document.getElementById('lowList').innerHTML = low.slice(0, 6).map((p) => `
+      const replenish = await Inventory.replenishment();
+      lowPanel.classList.toggle('hidden', !low.length && !replenish.length);
+      document.getElementById('lowList').innerHTML = [
+        ...low.slice(0, 5).map((p) => `
         <div class="recent-item">
           <div class="ri-main">
             <div class="ri-name">${UI.esc(p.name)}</div>
             <div class="ri-meta muted">осталось ${UI.num(p.qty)} · минимум ${UI.num(p.minQty)}</div>
           </div>
           <button class="btn-ghost small" data-lowrestock="${p.id}">Пополнить</button>
-        </div>`).join('');
+        </div>`),
+        ...replenish.filter((p) => !low.some((x) => x.id === p.id)).slice(0, 5).map((p) => `
+        <div class="recent-item">
+          <div class="ri-main">
+            <div class="ri-name">${UI.esc(p.name)}</div>
+            <div class="ri-meta muted">прогноз продаж · купить ${UI.num(p.recommend)} шт${p.incoming ? ` · уже заказано ${p.incoming}` : ''}</div>
+          </div>
+        </div>`)
+      ].join('');
       lowPanel.querySelectorAll('[data-lowrestock]').forEach((b) =>
         b.addEventListener('click', () => Products.openRestock(b.dataset.lowrestock)));
     }

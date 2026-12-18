@@ -733,3 +733,7 @@ button:disabled { opacity: .4; box-shadow: none; }
 .hi-receipt { background: none; border: 0; font-size: 16px; cursor: pointer; padding: 6px; }
 .sell-dialog .sell-search { flex-shrink: 0; min-height: 46px; }
 .day-report { width: 100%; margin-bottom: 14px; }
+
+/* Новые справочники и помощник */
+.history-item a.btn-ghost { text-decoration: none; white-space: nowrap; }
+.ai-chat { white-space: pre-line; min-height: 180px; line-height: 1.55; }

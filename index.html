@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
   <meta name="description" content="PRIME MOTO — CRM система для магазина мотозапчастей" />
 
@@ -220,6 +220,72 @@
       </section>
 
       <!-- ---------- SETTINGS ---------- -->
+      <!-- ---------- SUPPLIERS ---------- -->
+      <section class="view" id="view-suppliers" data-view="suppliers">
+        <div class="section-head">
+          <h2>Закупки</h2>
+          <div style="display:flex;gap:8px">
+            <button class="btn-ghost small" id="addSupplierBtn" type="button">+ Поставщик</button>
+            <button class="btn-primary small" id="addPurchaseBtn" type="button">+ Заказ</button>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><h3>Закупки и поставщики</h3></div>
+          <div id="supplierList" class="history-list"></div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><h3>Заказы поставщикам</h3></div>
+          <div id="purchaseList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- ---------- CUSTOMERS ---------- -->
+      <section class="view" id="view-customers" data-view="customers">
+        <div class="section-head">
+          <h2>Клиенты</h2>
+          <button class="btn-primary small" id="addCustomerBtn" type="button">+ Клиент</button>
+        </div>
+        <div class="toolbar">
+          <div class="search-box glass">
+            <input type="text" id="customerSearch" placeholder="Поиск по имени или телефону…" />
+          </div>
+        </div>
+        <div id="customerList" class="history-list"></div>
+      </section>
+
+      <!-- ---------- INVENTORY ---------- -->
+      <section class="view" id="view-inventory" data-view="inventory">
+        <div class="section-head">
+          <h2>Склад</h2>
+          <button class="btn-primary small" id="inventoryAdjustBtn" type="button">Корректировка</button>
+        </div>
+        <div id="inventorySummary" class="stats-grid"></div>
+        <div class="panel glass">
+          <div class="panel-head"><h3>Журнал движений</h3></div>
+          <div id="inventoryList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- ---------- ASSISTANT ---------- -->
+      <section class="view" id="view-assistant" data-view="assistant">
+        <div class="section-head">
+          <h2>Помощник</h2>
+        </div>
+        <div class="panel glass">
+          <div class="ai-chips">
+            <button type="button" class="chip-btn" data-assistant-prompt="Что докупить?">Что докупить?</button>
+            <button type="button" class="chip-btn" data-assistant-prompt="Где я теряю деньги?">Где теряю деньги?</button>
+            <button type="button" class="chip-btn" data-assistant-prompt="Разбор недели">Разбор недели</button>
+            <button type="button" class="chip-btn" data-assistant-prompt="Что продаётся лучше всего?">Лучшие товары</button>
+          </div>
+          <div class="ai-chat" id="assistantAnswer">Задайте вопрос о товарах, продажах, закупках или прибыли.</div>
+          <div class="ai-input">
+            <textarea id="assistantQuestion" rows="1" placeholder="Спросите о магазине…"></textarea>
+            <button class="btn-primary small" id="assistantAsk" type="button">Спросить</button>
+          </div>
+        </div>
+      </section>
+
       <section class="view" id="view-settings" data-view="settings">
         <div class="section-head">
           <h2>Ещё</h2>
@@ -228,6 +294,10 @@
         <div class="panel glass menu-list">
           <button class="menu-item" data-goto="finance"><span>💼</span><div><strong>Финансы</strong><em>прибыль, расходы, закупки, денежный поток</em></div></button>
           <button class="menu-item" data-goto="stats"><span>📊</span><div><strong>Статистика продаж</strong><em>график, топ товаров</em></div></button>
+          <button class="menu-item" data-goto="suppliers"><span>🚚</span><div><strong>Закупки и поставщики</strong><em>заказы поставщикам и поступления</em></div></button>
+          <button class="menu-item" data-goto="inventory"><span>📦</span><div><strong>Склад и движения</strong><em>приход, расход, возвраты и корректировки</em></div></button>
+          <button class="menu-item" data-goto="customers"><span>👤</span><div><strong>Клиенты</strong><em>контакты, покупки и напоминания</em></div></button>
+          <button class="menu-item" data-goto="assistant"><span>✨</span><div><strong>Помощник по магазину</strong><em>подсказки по остаткам, закупкам и прибыли</em></div></button>
           <button class="menu-item" id="shareShopBtn" type="button"><span>🛍</span><div><strong>Витрина для клиентов</strong><em>отправить ссылку на каталог</em></div></button>
         </div>
 
@@ -315,6 +385,10 @@
   <script src="ui.js"></script>
   <script src="products.js"></script>
   <script src="sales.js"></script>
+  <script src="inventory.js"></script>
+  <script src="suppliers.js"></script>
+  <script src="customers.js"></script>
+  <script src="assistant.js"></script>
   <script src="cloud-config.js"></script>
   <script src="finance.js"></script>
   <script src="cloud.js"></script>

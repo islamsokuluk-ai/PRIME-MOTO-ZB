@@ -68,7 +68,7 @@ const Sales = (() => {
   }
 
   /* Один чек = несколько записей продаж с общим orderId */
-  async function createOrder(cart, discount, payment) {
+  async function createOrder(cart, discount, payment, customerId = '') {
     const lines = [];
     for (const item of cart) {
       const product = await Products.byId(item.id);
@@ -79,15 +79,33 @@ const Sales = (() => {
     }
     const orderId = DB.uid('ord'), date = Date.now();
     const sales = calcOrder(lines, discount).rows.map((r) => ({
-      id: DB.uid('sale'), orderId, payment,
+      id: DB.uid('sale'), orderId, payment, customerId: customerId || '',
       productId: r.product.id, productName: String(r.product.name || 'Товар'), sku: String(r.product.sku || ''),
       qty: r.qty, price: r.price, cost: r.cost,
       discountType: discount.type, discountValue: r.discountValue, discountAmount: r.discountAmount,
       revenue: r.revenue, profit: r.profit, date
     }));
-    for (const sale of sales) {
-      await DB.add(DB.STORES.sales, sale);
-      await Products.decrease(sale.productId, sale.qty);
+    if (typeof DB.runTransaction === 'function') {
+      await DB.runTransaction([DB.STORES.sales, DB.STORES.products, DB.STORES.movements], 'readwrite', async (tx) => {
+        for (const sale of sales) {
+          const product = await tx.request(DB.STORES.products, 'get', sale.productId);
+          if (!product || (Number(product.qty) || 0) < sale.qty) throw new Error(`Недостаточно на складе: ${sale.productName}`);
+          await tx.request(DB.STORES.sales, 'add', sale);
+          product.qty = (Number(product.qty) || 0) - sale.qty;
+          product.updatedAt = Date.now();
+          await tx.request(DB.STORES.products, 'put', product);
+          await tx.request(DB.STORES.movements, 'add', {
+            id: DB.uid('mov'), productId: product.id, productName: product.name,
+            type: 'sale', quantity: -sale.qty, cost: sale.cost, referenceId: sale.id,
+            orderId, date
+          });
+        }
+      });
+    } else {
+      for (const sale of sales) {
+        await DB.add(DB.STORES.sales, sale);
+        await Products.decrease(sale.productId, sale.qty);
+      }
     }
     return sales;
   }
@@ -137,16 +155,31 @@ const Sales = (() => {
       date: Date.now()
     };
 
-    await Products.restock(sale.productId, qty, null, false);
-    try {
-      await DB.add(DB.STORES.sales, reversal);
-    } catch (error) {
+    if (typeof DB.runTransaction === 'function') {
+      await DB.runTransaction([DB.STORES.sales, DB.STORES.products, DB.STORES.movements], 'readwrite', async (tx) => {
+        await tx.request(DB.STORES.sales, 'add', reversal);
+        const product = await tx.request(DB.STORES.products, 'get', sale.productId);
+        if (product) {
+          product.qty = (Number(product.qty) || 0) + qty;
+          product.updatedAt = Date.now();
+          await tx.request(DB.STORES.products, 'put', product);
+        }
+        await tx.request(DB.STORES.movements, 'add', {
+          id: DB.uid('mov'), productId: sale.productId, productName: sale.productName,
+          type: 'return', quantity: qty, cost: sale.cost, referenceId: reversal.id,
+          orderId: returnId, date: reversal.date
+        });
+      });
+    } else {
+      await Products.restock(sale.productId, qty, null, false);
       try {
-        await Products.decrease(sale.productId, qty);
-      } catch (rollbackError) {
-        throw new AggregateError([error, rollbackError], 'Не удалось сохранить возврат и восстановить остаток');
+        await DB.add(DB.STORES.sales, reversal);
+      } catch (error) {
+        try { await Products.decrease(sale.productId, qty); } catch (rollbackError) {
+          throw new AggregateError([error, rollbackError], 'Не удалось сохранить возврат и восстановить остаток');
+        }
+        throw error;
       }
-      throw error;
     }
     return { status: 'returned' };
   }
@@ -207,7 +240,8 @@ const Sales = (() => {
   }
 
   async function openSell(preselectId = null) {
-    const products = (await Products.all()).filter((p) => p && safeNumber(p.qty) > 0);
+    const [productsAll, customers] = await Promise.all([Products.all(), Customers.all()]);
+    const products = productsAll.filter((p) => p && safeNumber(p.qty) > 0);
     if (!products.length) { UI.toast('Нет товаров в наличии', 'error'); return; }
 
     const wrap = document.createElement('div');
@@ -217,6 +251,7 @@ const Sales = (() => {
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
         <input type="text" id="sellSearch" placeholder="Нажмите на товар, чтобы добавить…" autocomplete="off" />
       </div>
+      ${customers.length ? `<div class="field"><label>Клиент (необязательно)</label><select id="sellCustomer" class="select"><option value="">Без привязки</option>${customers.map((c) => `<option value="${UI.esc(c.id)}">${UI.esc(c.name)}</option>`).join('')}</select></div>` : ''}
       <div class="sell-products" id="sellProducts"></div>
       <div class="sell-cart hidden" id="sellCart"></div>`;
 
@@ -302,7 +337,8 @@ const Sales = (() => {
           if (!cart.size) { UI.toast('Выберите товар', 'error'); return; }
           // скидку берём из поля, даже если событие change ещё не сработало
           discountValue = Math.max(0, safeNumber(wrap.querySelector('#discountInput')?.value));
-          const sales = await createOrder([...cart].map(([id, qty]) => ({ id, qty })), { type: discountType, value: discountValue }, payment);
+          const customerId = wrap.querySelector('#sellCustomer')?.value || '';
+          const sales = await createOrder([...cart].map(([id, qty]) => ({ id, qty })), { type: discountType, value: discountValue }, payment, customerId);
           if (!sales) return;
           close();
           App.refresh();
